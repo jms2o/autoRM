@@ -145,3 +145,11 @@ Validación v0.6: 69 pruebas automatizadas aprobadas y compilación correcta. En
 - MODEL y hojas LAYOUT: papel A3/A4 horizontal, varias ventanas de planta con nivel, posición, tamaño, centro y escala independientes, anotaciones de línea, rectángulo y texto en papel, exportación SVG y salida de impresión/PDF. Las hojas se guardan en `.trazo.json` y MySQL junto con el proyecto. Cada ventana recorta su planta, sin cambiar el modelo.
 
 El LAYOUT es una primera implementación: faltan cotas asociativas de papel, cajetines, estilos de impresión CTB/STB, ventanas con rotación y geometría editable completa sobre la hoja. Los objetos 3D siguen siendo una visualización de elementos arquitectónicos y no un modelador sólido CAD.
+
+## v0.8 — DXF, cotas vinculadas y vistas verticales
+
+- **Importar DXF** desde Exportar: geometría ASCII 2D LINE, CIRCLE, ARC, TEXT, POLYLINE y LWPOLYLINE sin curvatura. Inserta en el nivel activo con capas nuevas, respeta unidades `$INSUNITS` conocidas o permite forzar metros/milímetros; si el archivo no declara unidades, asume metros. Omite bloques, bulges, sombreados, cotas nativas y objetos 3D e informa el número omitido. No recupera semántica arquitectónica ni abre DWG.
+- **Cotas vinculadas**: si los dos puntos coinciden con los extremos de una línea o muro, la cota conserva su referencia y sigue sus extremos al modificarlos. Las cotas existentes sin referencia siguen siendo estáticas; si se elimina el objeto, la cota conserva los puntos con que fue creada.
+- **Cortes / fachadas**: vista esquemática automática del modelo actual, con elección de eje y coordenada de corte, niveles, muros y vanos proyectados; descarga SVG. La fachada proyecta todos los muros del eje. No hay eliminación completa de líneas ocultas, composición de materiales, losas/techos o cotas de proyecto ejecutivo.
+
+Validación: 72 pruebas automatizadas y compilación web y Hostinger. Es una ampliación funcional para anteproyecto; los planos para obra requieren revisión profesional.

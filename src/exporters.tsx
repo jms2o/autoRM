@@ -6,6 +6,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {PlanEntities} from './PlanEntities';
 import {bounds,distance,wallPolygon,openingPose} from '../shared/geometry';
 import type {Point,Project,Wall} from '../shared/model';
+import {dimensionPoints} from '../shared/dimensions';
 export function download(name:string,data:string,type='application/json'){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
 export const safeName=(s:string)=>s.replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ_-]/g,'_');
 export function svgDrawing(p:Project,levelId:string,scale=100){const es=p.entities.filter(e=>e.levelId===levelId&&p.layers.find(l=>l.id===e.layerId)?.visible),b=bounds(es,p.blocks,(p.components||[]).filter(c=>c.levelId===levelId));const margin=2,minX=b.minX-margin,maxY=b.maxY+margin,w=b.maxX-b.minX+margin*2,h=b.maxY-b.minY+margin*2;return renderToStaticMarkup(<svg xmlns="http://www.w3.org/2000/svg" width={`${w*1000/scale}mm`} height={`${h*1000/scale}mm`} viewBox={`${minX} ${-maxY} ${w} ${h}`}><g transform="scale(1 -1)"><PlanEntities project={p} levelId={levelId} print/></g></svg>);}
@@ -32,7 +33,7 @@ export function toDxf(p:Project,levelId:string){const out:string[]=[];const pair
   else if(e.type==='hatch'){if(e.pattern==='solid'){for(const triangle of triangulate(e.points)){pair(0,'SOLID');pair(8,layer);[...triangle,triangle[2]].forEach((pt,i)=>{pair(10+i,pt.x);pair(20+i,pt.y);pair(30+i,0);});}}else for(const [a,b] of hatchStrokes(e.points,e.spacing,e.angle,e.pattern==='cross'))line(a,b,layer);}
   else if(e.type==='room'){const ps=[e.a,{x:e.b.x,y:e.a.y},e.b,{x:e.a.x,y:e.b.y}];ps.forEach((v,i)=>line(v,ps[(i+1)%4],layer));label({x:(e.a.x+e.b.x)/2,y:(e.a.y+e.b.y)/2},e.name,.2,layer);}
   else if(e.type==='text')label(e.at,e.text,e.size,layer);
-  else if(e.type==='dimension'){const d=distance(e.a,e.b),n={x:-(e.b.y-e.a.y)/d,y:(e.b.x-e.a.x)/d},a={x:e.a.x+n.x*e.offset,y:e.a.y+n.y*e.offset},b={x:e.b.x+n.x*e.offset,y:e.b.y+n.y*e.offset};line(e.a,a,layer);line(e.b,b,layer);line(a,b,layer);label({x:(a.x+b.x)/2,y:(a.y+b.y)/2},d.toFixed(2),.18,layer);}
+  else if(e.type==='dimension'){const endpoints=dimensionPoints(e,p),d=distance(endpoints.a,endpoints.b),n={x:-(endpoints.b.y-endpoints.a.y)/d,y:(endpoints.b.x-endpoints.a.x)/d},a={x:endpoints.a.x+n.x*e.offset,y:endpoints.a.y+n.y*e.offset},b={x:endpoints.b.x+n.x*e.offset,y:endpoints.b.y+n.y*e.offset};line(endpoints.a,a,layer);line(endpoints.b,b,layer);line(a,b,layer);label({x:(a.x+b.x)/2,y:(a.y+b.y)/2},d.toFixed(2),.18,layer);}
   else if(e.type==='door'||e.type==='window'){const w=walls.get(e.wallId);if(!w)continue;const pose=openingPose(e,w),c=Math.cos(pose.angle),s=Math.sin(pose.angle);const pt=(x:number,y:number)=>({x:pose.center.x+x*c-y*s,y:pose.center.y+x*s+y*c});line(pt(-e.width/2,0),pt(e.width/2,0),layer);if(e.type==='door')line(pt(-e.width/2,0),pt(-e.width/2,e.width*(e.flip?-1:1)),layer);}
  }
  pair(0,'ENDSEC');pair(0,'EOF');return out.join('\r\n')+'\r\n';

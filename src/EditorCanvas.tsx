@@ -10,6 +10,7 @@ import {PlanEntities} from './PlanEntities';
 import {arcThrough,arcPath} from '../shared/shapeMath';
 import {expandEntities} from '../shared/drawing';
 import {filletLines,hatchBoundary,insertBlock} from '../shared/drafting';
+import {dimensionTarget} from '../shared/dimensions';
 export type Tool=DrawingTool;
 export interface CanvasHandle {fit:()=>void;zoom:(factor:number)=>void;command:(value:string)=>void;cancel:(clearSelection?:boolean)=>void;hasAnchor:()=>boolean;finish:(close?:boolean)=>void;}
 export interface DrawSettings{thickness:number;height:number;width:number;sill:number;label:string;offset:number;radius:number;hatchPattern:'diagonal'|'cross'|'solid';hatchSpacing:number;hatchAngle:number;blockId:string;blockScale:number;blockAngle:number;}
@@ -90,7 +91,7 @@ export const EditorCanvas=forwardRef<CanvasHandle,Props>(function EditorCanvas(p
   }else if(distance(anchor,p)<.01){notify('La longitud debe ser mayor a 0.01 m.');return;}
   else if(tool==='wall')entity={...base,type:'wall',a:anchor,b:p,thickness:settings.thickness,height:settings.height};
   else if(tool==='line')entity={...base,type:'line',a:anchor,b:p};
-  else if(tool==='dimension')entity={...base,type:'dimension',a:anchor,b:p,offset:.65};
+  else if(tool==='dimension')entity={...base,type:'dimension',a:anchor,b:p,offset:.65,targetId:dimensionTarget(anchor,p,project,levelId)};
   else if(tool==='room')entity={...base,type:'room',a:anchor,b:p,name:settings.label||'Nuevo espacio'};
   else if(tool==='circle')entity={...base,type:'circle',center:anchor,radius:distance(anchor,p)};
   if(entity&&commit({...project,entities:[...project.entities,entity]})){setSelected([entity.id]);setAnchor(tool==='wall'||tool==='line'?p:null);notify(tool==='wall'||tool==='line'?'Continúa el trazado. Esc para finalizar.':'Elemento creado.');return true;}

@@ -21,7 +21,7 @@ export const primitiveSchema=z.discriminatedUnion('type',primitiveSchemas);
 export const entitySchema=z.discriminatedUnion('type',[
  ...primitiveSchemas,
  z.object({...base,type:z.literal('wall'),...segment,thickness:z.number().min(.05).max(2),height:z.number().min(.1).max(30)}),
- z.object({...base,type:z.literal('dimension'),...segment,offset:z.number().min(-100).max(100)}),
+ z.object({...base,type:z.literal('dimension'),...segment,offset:z.number().min(-100).max(100),targetId:id.optional()}),
  z.object({...base,type:z.literal('room'),...segment,name:z.string().min(1).max(120)}),
  z.object({...base,type:z.literal('block'),blockId:id,at:pointSchema,angle:z.number().finite().min(-360).max(360),scale:z.number().min(.001).max(1000),mirror:z.boolean()}),
  z.object({...base,type:z.enum(['door','window']),wallId:id,t:z.number().min(0).max(1),width:z.number().min(.2).max(10),height:z.number().min(.2).max(10),sill:z.number().min(0).max(10),flip:z.boolean()})
