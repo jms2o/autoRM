@@ -27,8 +27,15 @@ export const entitySchema=z.discriminatedUnion('type',[
  z.object({...base,type:z.enum(['door','window']),wallId:id,t:z.number().min(0).max(1),width:z.number().min(.2).max(10),height:z.number().min(.2).max(10),sill:z.number().min(0).max(10),flip:z.boolean()})
 ]);
 export const blockSchema=z.object({id,name:z.string().trim().min(1).max(80),entities:z.array(primitiveSchema).min(1).max(200)});
+const paperMarkSchema=z.discriminatedUnion('type',[
+ z.object({id,type:z.literal('line'),x:coord,y:coord,x2:coord,y2:coord}),
+ z.object({id,type:z.literal('rect'),x:coord,y:coord,x2:coord,y2:coord}),
+ z.object({id,type:z.literal('text'),x:coord,y:coord,text:z.string().min(1).max(500),size:z.number().min(1).max(30)})
+]);
+export const sheetSchema=z.object({id,name:z.string().min(1).max(80),paper:z.enum(['A3','A4']),viewport:z.object({x:z.number().min(0).max(420),y:z.number().min(0).max(297),w:z.number().min(10).max(420),h:z.number().min(10).max(297),scale:z.number().min(1).max(5000),centerX:coord,centerY:coord,levelId:id}),marks:z.array(paperMarkSchema).max(2000)});
 export const projectSchema=z.object({
  components:z.array(componentSchema).max(2000).optional(),costRows:z.array(costRowSchema).max(500).optional(),
+ sheets:z.array(sheetSchema).max(30).optional(),
  schemaVersion:z.literal(1), id, name:z.string().trim().min(1).max(120), units:z.literal('m'),
  levels:z.array(z.object({id,name:z.string().min(1).max(60),elevation:z.number().min(-100).max(1000),height:z.number().min(.5).max(30)})).min(1).max(100),
  layers:z.array(z.object({id,name:z.string().min(1).max(60),color:z.string().regex(/^#[0-9a-fA-F]{6}$/),visible:z.boolean(),locked:z.boolean()})).min(1).max(100),
@@ -37,6 +44,8 @@ export const projectSchema=z.object({
  const fail=(message:string)=>ctx.addIssue({code:'custom',message});
  for(const c of p.components||[])if(!p.levels.some(l=>l.id===c.levelId))fail('Elemento constructivo sin nivel.');
  for(const group of [p.components||[],p.costRows||[]])if(new Set(group.map(e=>e.id)).size!==group.length)fail('Identificadores duplicados.');
+ for(const sheet of p.sheets||[]){const w=sheet.paper==='A3'?420:297,h=sheet.paper==='A3'?297:210,v=sheet.viewport;if(v.x+v.w>w+.001||v.y+v.h>h+.001)fail('Ventana fuera del papel.');if(!p.levels.some(l=>l.id===v.levelId))fail('Ventana con nivel inexistente.');if(new Set(sheet.marks.map(m=>m.id)).size!==sheet.marks.length)fail('Anotaciones de papel duplicadas.');}
+ if(new Set((p.sheets||[]).map(s=>s.id)).size!==(p.sheets||[]).length)fail('Identificadores de hojas duplicados.');
  for(const group of [p.entities,p.layers,p.levels,p.blocks]) if(new Set(group.map(e=>e.id)).size!==group.length) fail('Identificadores duplicados.');
  if(new Set(p.blocks.map(b=>b.name.toLocaleLowerCase())).size!==p.blocks.length)fail('Nombres de bloques duplicados.');
  let vertices=0,strokes=0,expanded=0;
@@ -79,6 +88,7 @@ export type Entity=z.infer<typeof entitySchema>;
 export type Primitive=z.infer<typeof primitiveSchema>;
 export type BlockDefinition=z.infer<typeof blockSchema>;
 export type Project=z.infer<typeof projectSchema>;
+export type Sheet=z.infer<typeof sheetSchema>;
 export type Wall=Extract<Entity,{type:'wall'}>;
 export type Opening=Extract<Entity,{wallId:string}>;
 export type Level=Project['levels'][number];

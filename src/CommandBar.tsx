@@ -1,8 +1,9 @@
-import {useState,type RefObject} from 'react';
+import {useEffect,useState,type RefObject} from 'react';
 import {ChevronRight,CornerDownRight,History,HelpCircle} from 'lucide-react';
 import {suggestCommands} from '../shared/commands';
 export function CommandBar({inputRef,message,toolLabel,onExecute,onCancel,onHelp}:{inputRef:RefObject<HTMLInputElement|null>;message:string;toolLabel:string;onExecute:(s:string)=>void;onCancel:()=>void;onHelp:()=>void}){
  const [value,setValue]=useState(''),[history,setHistory]=useState<string[]>([]),[historyIndex,setHistoryIndex]=useState(-1),[draft,setDraft]=useState(''),[focused,setFocused]=useState(false),[choice,setChoice]=useState(0),[showHistory,setShowHistory]=useState(false);
+ useEffect(()=>{const receive=(event:Event)=>setValue(v=>v+(event as CustomEvent<string>).detail);window.addEventListener('trazo-type-key',receive);return()=>window.removeEventListener('trazo-type-key',receive);},[]);
  const suggestions=focused&&historyIndex===-1?suggestCommands(value):[];
  function submit(text:string){if(text.trim()){setHistory(h=>[text.trim(),...h].slice(0,50));}onExecute(text);setValue('');setHistoryIndex(-1);setChoice(0);}
  function recall(direction:number){if(!history.length)return;if(historyIndex===-1)setDraft(value);const index=Math.min(history.length-1,Math.max(-1,historyIndex+direction));setHistoryIndex(index);setValue(index<0?draft:history[index]);}

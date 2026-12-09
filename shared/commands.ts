@@ -1,6 +1,6 @@
 import type {Point} from './model';
 export type DrawingTool='grips'|'select'|'pan'|'wall'|'door'|'window'|'room'|'line'|'circle'|'dimension'|'text'|'move'|'copy'|'trim'|'extend'|'offset'|'rotate'|'mirror'|'scale'|'polyline'|'arc'|'hatch'|'fillet'|'insert';
-export type Action='erase'|'undo'|'redo'|'zoom'|'save'|'open'|'new'|'export'|'help'|'grid'|'ortho'|'snap'|'focus'|'panels'|'view2d'|'view3d'|'all'|'finish'|'close'|'block'|'insert'|'explode'|'walljoin'|'render'|'coords'|'plotscale';
+export type Action='erase'|'undo'|'redo'|'zoom'|'save'|'open'|'new'|'export'|'help'|'grid'|'ortho'|'polar'|'snap'|'focus'|'panels'|'view2d'|'view3d'|'all'|'finish'|'close'|'block'|'insert'|'explode'|'walljoin'|'render'|'coords'|'plotscale';
 export interface CommandDefinition{name:string;aliases:string[];label:string;description:string;tool?:DrawingTool;action?:Action;usage?:string;}
 export const commandCatalog:CommandDefinition[]=[
  {name:'GRIPS',aliases:['G','EDITAR','PINZAS'],label:'Edición dinámica',description:'Selecciona un objeto y arrastra los controles. Azul: puntos; ámbar: medidas, arrastra arriba/abajo. Esc cancela.',tool:'grips'},
@@ -43,6 +43,7 @@ export const commandCatalog:CommandDefinition[]=[
  {name:'EXPORT',aliases:['EXPORTAR'],label:'Exportar',description:'Proyecto editable, SVG, DXF o impresión.',action:'export'},
  {name:'GRID',aliases:['REJILLA'],label:'Rejilla',description:'Alterna el ajuste a rejilla de 0.10 m.',action:'grid',usage:'GRID · GRID ON · GRID OFF'},
  {name:'ORTHO',aliases:['ORTO'],label:'Orto',description:'Alterna el trazado horizontal o vertical.',action:'ortho',usage:'ORTHO · ORTHO ON · ORTHO OFF'},
+ {name:'POLAR',aliases:['RASTREOPOLAR'],label:'Rastreo polar',description:'Guía el cursor por ángulos configurables. F10 alterna; Orto tiene prioridad.',action:'polar',usage:'POLAR ON · POLAR OFF · POLAR 30 · POLAR 45'},
  {name:'OSNAP',aliases:['SNAP','REF','REFERENCIAS'],label:'Referencias',description:'Activa o desactiva referencias a objetos.',action:'snap',usage:'OSNAP · OSNAP ON · OSNAP OFF'},
  {name:'CLEANSCREEN',aliases:['FOCUS','AMPLIAR'],label:'Dibujo ampliado',description:'Oculta paneles y menús; repite para restaurarlos.',action:'focus'},
  {name:'PANELS',aliases:['PANELES'],label:'Paneles',description:'Muestra todos o alterna un panel.',action:'panels',usage:'PANELS · PANELS LEFT · PANELS RIGHT · PANELS TOOLS'},
