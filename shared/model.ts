@@ -1,3 +1,4 @@
+import {openingStyleSchema,openingFit} from './openingStyleSchema';
 import { z } from 'zod';
 import {componentSchema,costRowSchema} from './construction';
 import {validPolygon,hatchStrokes} from './shapeMath';
@@ -29,7 +30,7 @@ export const entitySchema=z.discriminatedUnion('type',[
  z.object({...base,...region,type:z.literal('polygonRoom')}),
  z.object({...base,...region,type:z.literal('polygonSlab'),thickness:z.number().finite().min(.02).max(5)}),
  z.object({...base,type:z.literal('block'),blockId:id,at:pointSchema,angle:z.number().finite().min(-360).max(360),scale:z.number().min(.001).max(1000),mirror:z.boolean()}),
- z.object({...base,type:z.enum(['door','window']),wallId:id,t:z.number().min(0).max(1),width:z.number().min(.2).max(10),height:z.number().min(.2).max(10),sill:z.number().min(0).max(10),flip:z.boolean()})
+ z.object({...base,type:z.enum(['door','window']),wallId:id,t:z.number().min(0).max(1),width:z.number().min(.2).max(10),height:z.number().min(.2).max(10),sill:z.number().min(0).max(10),flip:z.boolean(),styleId:id.optional(),tag:z.string().trim().min(1).max(24).optional(),hand:z.enum(['left','right']).optional(),openRatio:z.number().finite().min(0).max(1).optional()})
 ]);
 export const blockSchema=z.object({id,name:z.string().trim().min(1).max(80),entities:z.array(primitiveSchema).min(1).max(200)});
 const modelAnchorSchema=z.object({point:pointSchema,objectId:id.optional(),pointIndex:z.number().int().min(0).max(256).optional(),ringIndex:z.number().int().min(0).max(16).optional(),invalidated:z.boolean().optional()}).refine(a=>(a.objectId===undefined)===(a.pointIndex===undefined)&&(a.ringIndex===undefined||a.objectId!==undefined),'Referencia de punto incompleta.');
@@ -41,8 +42,9 @@ const paperMarkSchema=z.discriminatedUnion('type',[
 ]);
 export const derivedViewSchema=z.object({id,name:z.string().trim().min(1).max(80),a:pointSchema,b:pointSchema,kind:z.enum(['section','elevation']),direction:z.enum(['left','right']),depth:z.number().finite().min(.01).max(10000),scale:z.number().finite().min(1).max(5000),showLabels:z.boolean(),showLevels:z.boolean(),showMarker:z.boolean(),levelIds:z.array(id).min(1).max(100).optional()});
 const viewportSchema=z.object({x:z.number().min(0).max(420),y:z.number().min(0).max(297),w:z.number().min(10).max(420),h:z.number().min(10).max(297),scale:z.number().min(1).max(5000),centerX:coord,centerY:coord,levelId:id,viewId:id.optional()});
-export const sheetSchema=z.object({id,name:z.string().min(1).max(80),paper:z.enum(['A3','A4']),viewport:viewportSchema,extraViewports:z.array(viewportSchema).max(7).optional(),marks:z.array(paperMarkSchema).max(2000),titleBlock:z.object({enabled:z.boolean(),projectName:z.string().max(120),client:z.string().max(120),author:z.string().max(120),revision:z.string().max(40),date:z.string().max(40)}).optional(),openingSchedule:z.object({enabled:z.boolean(),x:z.number().min(0).max(420),y:z.number().min(0).max(297)}).optional()});
+export const sheetSchema=z.object({id,name:z.string().min(1).max(80),paper:z.enum(['A3','A4']),viewport:viewportSchema,extraViewports:z.array(viewportSchema).max(7).optional(),marks:z.array(paperMarkSchema).max(2000),titleBlock:z.object({enabled:z.boolean(),projectName:z.string().max(120),client:z.string().max(120),author:z.string().max(120),revision:z.string().max(40),date:z.string().max(40)}).optional(),openingSchedule:z.object({levelId:id.optional(),page:z.number().int().min(0).max(20000).optional(),enabled:z.boolean(),x:z.number().min(0).max(420),y:z.number().min(0).max(297)}).optional()});
 export const projectSchema=z.object({
+ openingStyles:z.array(openingStyleSchema).max(100).optional(),
  wallStyles:z.array(wallStyleSchema).max(100).optional(),
  views:z.array(derivedViewSchema).max(50).optional(),
  components:z.array(componentSchema).max(2000).optional(),costRows:z.array(costRowSchema).max(500).optional(),
@@ -53,6 +55,9 @@ export const projectSchema=z.object({
  entities:z.array(entitySchema).max(20000),blocks:z.array(blockSchema).max(100).default([]),joinWalls:z.boolean().default(true)
 }).superRefine((p,ctx)=>{
  const fail=(message:string)=>ctx.addIssue({code:'custom',message});
+ const openingStyles=p.openingStyles||[];if(new Set(openingStyles.map(s=>s.id)).size!==openingStyles.length||new Set(openingStyles.map(s=>s.name.toLocaleLowerCase())).size!==openingStyles.length)fail('Estilos de aberturas con IDs o nombres duplicados.');
+ for(const o of p.entities)if((o.type==='door'||o.type==='window')&&o.styleId){const s=openingStyles.find(s=>s.id===o.styleId);if(!s)fail('Vano con estilo inexistente.');else if(s.kind!==o.type)fail('Tipo de estilo incompatible con el vano.');else {const error=openingFit(s,o);if(error)fail(error);}}
+ for(const sheet of p.sheets||[])if(sheet.openingSchedule?.levelId&&!p.levels.some(l=>l.id===sheet.openingSchedule?.levelId))fail('Tabla con nivel inexistente.');
  const styles=p.wallStyles||[];if(new Set(styles.map(s=>s.id)).size!==styles.length||new Set(styles.map(s=>s.name.toLocaleLowerCase())).size!==styles.length)fail('Estilos con IDs o nombres duplicados.');
  for(const w of p.entities)if(w.type==='wall'&&w.styleId){const s=styles.find(s=>s.id===w.styleId);if(!s)fail('Muro con estilo inexistente.');else if(Math.abs(w.thickness-styleThickness(s))>1e-8)fail('El espesor del muro no coincide con su estilo. Edita las capas del estilo.');}
  for(const row of p.costRows||[])if(row.source==='wallMaterial'&&!row.material?.trim())fail('Selecciona un material para la partida.');

@@ -1,3 +1,5 @@
+import {openingParts,openingSwingArcs} from '../shared/openingGeometry';
+import {openingIdentifier} from '../shared/openingStyles';
 import {wallMaterialOpeningPlan,loopRegions} from '../shared/wallMaterials';
 import {regionRings,regionLabelPoint,regionArea} from '../shared/polygons';
 import {componentPlanLines} from '../shared/componentGeometry';
@@ -40,7 +42,7 @@ export function toDxf(p:Project,levelId:string){const out:string[]=[];const pair
   else if(e.type==='room'){const ps=[e.a,{x:e.b.x,y:e.a.y},e.b,{x:e.a.x,y:e.b.y}];ps.forEach((v,i)=>line(v,ps[(i+1)%4],layer));label({x:(e.a.x+e.b.x)/2,y:(e.a.y+e.b.y)/2},e.name,.2,layer);}
   else if(e.type==='text')label(e.at,e.text,e.size,layer);
   else if(e.type==='dimension'){const endpoints=dimensionPoints(e,p),d=distance(endpoints.a,endpoints.b),n={x:-(endpoints.b.y-endpoints.a.y)/d,y:(endpoints.b.x-endpoints.a.x)/d},a={x:endpoints.a.x+n.x*e.offset,y:endpoints.a.y+n.y*e.offset},b={x:endpoints.b.x+n.x*e.offset,y:endpoints.b.y+n.y*e.offset};line(endpoints.a,a,layer);line(endpoints.b,b,layer);line(a,b,layer);label({x:(a.x+b.x)/2,y:(a.y+b.y)/2},d.toFixed(2),.18,layer);}
-  else if(e.type==='door'||e.type==='window'){const w=walls.get(e.wallId);if(!w)continue;const pose=openingPose(e,w),c=Math.cos(pose.angle),s=Math.sin(pose.angle);const pt=(x:number,y:number)=>({x:pose.center.x+x*c-y*s,y:pose.center.y+x*s+y*c});line(pt(-e.width/2,0),pt(e.width/2,0),layer);if(e.type==='door')line(pt(-e.width/2,0),pt(-e.width/2,e.width*(e.flip?-1:1)),layer);}
+  else if(e.type==='door'||e.type==='window'){const w=walls.get(e.wallId);if(!w)continue;if(e.styleId){for(const part of openingParts(p,e,w))part.plan.forEach((a,i)=>line(a,part.plan[(i+1)%part.plan.length],layer));for(const arc of openingSwingArcs(p,e,w))arc.slice(1).forEach((b,i)=>line(arc[i],b,layer));label(openingPose(e,w).center,openingIdentifier(p,e),.12,layer);continue;}const pose=openingPose(e,w),c=Math.cos(pose.angle),s=Math.sin(pose.angle);const pt=(x:number,y:number)=>({x:pose.center.x+x*c-y*s,y:pose.center.y+x*s+y*c});line(pt(-e.width/2,0),pt(e.width/2,0),layer);if(e.type==='door')line(pt(-e.width/2,0),pt(-e.width/2,e.width*(e.flip?-1:1)),layer);}
  }
  pair(0,'ENDSEC');pair(0,'EOF');return out.join('\r\n')+'\r\n';
 }

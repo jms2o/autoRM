@@ -1,3 +1,5 @@
+import {openingParts} from './openingGeometry';
+import {openingIdentifier} from './openingStyles';
 import {wallMaterialSlabs,loopRegions} from './wallMaterials';
 import {uid,projectSchema,type Point,type Project,type DerivedView,type Sheet} from './model';
 import {bounds,wallPieces,lerp,distance,openingPose} from './geometry';
@@ -60,7 +62,7 @@ export function deriveView(project:Project,view:DerivedView){
    const length=distance(e.a,e.b),angle=Math.atan2(e.b.y-e.a.y,e.b.x-e.a.x)*180/Math.PI;
    object(e.id,'Muro','wall',wallPieces(e,project.entities).map(piece=>{const at=lerp(e.a,e.b,(piece.start+piece.end)/(2*length));return componentTriangles({id:e.id,name:'Muro',kind:'beam',levelId:e.levelId,x:at.x,y:at.y,z:piece.bottom,width:piece.end-piece.start,depth:e.thickness,height:piece.top-piece.bottom,angle},z);}));
   }
-  if(e.type==='door'||e.type==='window'){const host=walls.get(e.wallId);if(!host)continue;const at=openingPose(e,host);object(e.id,e.type==='door'?'Puerta':'Ventana','opening',[componentTriangles({id:e.id,name:'Vano',kind:'beam',levelId:e.levelId,x:at.center.x,y:at.center.y,z:e.sill,width:e.width,depth:.045,height:e.height,angle:at.angle*180/Math.PI},z)]);}
+  if(e.type==='door'||e.type==='window'){const host=walls.get(e.wallId);if(!host)continue;if(e.styleId){const product=openingParts(project,e,host),frames=product.filter(p=>p.role==='frame'),frame=frames[0];if(frame)object(e.id+'-frame',openingIdentifier(project,e),'opening',frames.map(p=>p.triangles),{material:frame.material,color:frame.color,pattern:'solid'});for(const part of product.filter(p=>p.role==='panel'))object(e.id+'-'+part.id,'','opening',[part.triangles],{material:part.material,color:part.color,pattern:'solid'});continue;}const at=openingPose(e,host);object(e.id,e.type==='door'?'Puerta':'Ventana','opening',[componentTriangles({id:e.id,name:'Vano',kind:'beam',levelId:e.levelId,x:at.center.x,y:at.center.y,z:e.sill,width:e.width,depth:.045,height:e.height,angle:at.angle*180/Math.PI},z)]);}
   if(e.type==='polygonSlab'||e.type==='polygonRoom'){
    const thickness=e.type==='polygonSlab'?e.thickness:.12,bottom=z+e.z-(e.type==='polygonRoom'?.12:0);
    object(e.id,e.name,e.type,regionTriangles(e).map(t=>regionSolid({points:t},bottom,thickness)));

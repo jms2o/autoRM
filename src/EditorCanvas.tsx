@@ -16,7 +16,7 @@ import {filletLines,hatchBoundary,insertBlock} from '../shared/drafting';
 import {dimensionTarget} from '../shared/dimensions';
 export type Tool=DrawingTool;
 export interface CanvasHandle {fit:()=>void;zoom:(factor:number)=>void;command:(value:string)=>void;cancel:(clearSelection?:boolean)=>void;hasAnchor:()=>boolean;finish:(close?:boolean)=>void;}
-export interface DrawSettings{wallStyleId:string;sectionId:string;thickness:number;height:number;width:number;sill:number;label:string;offset:number;radius:number;hatchPattern:'diagonal'|'cross'|'solid';hatchSpacing:number;hatchAngle:number;blockId:string;blockScale:number;blockAngle:number;}
+export interface DrawSettings{openingStyleId:string;wallStyleId:string;sectionId:string;thickness:number;height:number;width:number;sill:number;label:string;offset:number;radius:number;hatchPattern:'diagonal'|'cross'|'solid';hatchSpacing:number;hatchAngle:number;blockId:string;blockScale:number;blockAngle:number;}
 interface Props{project:Project;levelId:string;tool:Tool;settings:DrawSettings;selected:string[];setSelected:(ids:string[])=>void;commit:(p:Project)=>boolean;notify:(s:string)=>void;grid:boolean;ortho:boolean;polar:number|null;references:boolean;ghost:boolean;onPointer:(p:Point)=>void;onZoom:(n:number)=>void;onAction:(action:'erase'|'move'|'copy'|'scale'|'rotate'|'grips'|'properties'|'selectall')=>void;}
 export const EditorCanvas=forwardRef<CanvasHandle,Props>(function EditorCanvas(props,ref){
  const {project,levelId,tool,settings,selected,setSelected,commit,notify,grid,ortho,polar,references,ghost,onPointer,onZoom,onAction}=props;
@@ -90,7 +90,7 @@ export const EditorCanvas=forwardRef<CanvasHandle,Props>(function EditorCanvas(p
    const nearest=candidates[0];if(!nearest||nearest.distance>Math.max(.3,18/view.scale)){notify('Haz clic cerca del eje de un muro.');return;}
    const length=distance(nearest.wall.a,nearest.wall.b);if(length<settings.width){notify('El muro es más corto que la abertura.');return;}
    const t=Math.max(settings.width/(2*length),Math.min(1-settings.width/(2*length),nearest.t));
-   entity={...base,type:tool,wallId:nearest.wall.id,t,width:settings.width,height:settings.height,sill:tool==='door'?0:settings.sill,flip:false};
+   entity={...base,type:tool,wallId:nearest.wall.id,t,width:settings.width,height:settings.height,sill:tool==='door'?0:settings.sill,flip:false,styleId:project.openingStyles?.find(s=>s.id===settings.openingStyleId&&s.kind===tool)?.id,openRatio:project.openingStyles?.find(s=>s.id===settings.openingStyleId&&s.kind===tool)?.defaults.openRatio};
   }else if(tool==='text'){entity={...base,type:'text',at:p,text:settings.label||'Nota',size:.22};}
   else if(!anchor){setAnchor(p);chainStart.current=p;notify(tool==='move'||tool==='copy'?'Indica el punto de destino.':'Indica el segundo punto, escribe coordenadas o una distancia.');return;}
   else if(tool==='move'||tool==='copy'){
