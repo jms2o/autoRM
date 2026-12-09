@@ -10,19 +10,16 @@ Configura:
 
 | Campo | Valor |
 | --- | --- |
-| Framework | Express (backend) |
+| Preajuste | Exprés |
 | Runtime / Node | Node.js 24 |
 | Rama | main |
-| Directorio raíz | . (raíz del repositorio) |
+| Directorio raíz | ./ |
 | Gestor | npm |
-| Instalación, si se solicita | npm ci --include=dev |
-| Comando de compilación | npm run build |
-| Directorio de salida | dist |
-| Archivo de entrada desde raíz | dist/server/index.js |
-| Archivo de entrada si el campo es relativo a dist | server/index.js |
-| Comando de arranque, si se solicita | npm start |
+| Archivo de entrada | server/index.js |
 
-No selecciones el preset Vite estático para el despliegue con cuentas y MySQL. El servidor Express sirve `dist/public` y atiende `/api`. Hostinger asigna PORT; no hace falta fijarlo. Las herramientas de build están en devDependencies: deben instalarse durante la compilación.
+En el preajuste Exprés de Hostinger, el panel puede mostrar sólo estos campos. Que el resumen diga `Build command: none` y `Output directory: none` es esperado para esta variante: `npm install` ejecuta el script `postinstall`, que compila React/Vite y el servidor. El archivo `server/index.js` carga el servidor compilado desde `dist/server/index.js`.
+
+Si tu panel sí ofrece comando de compilación y salida, también puedes usar `npm run build`, `dist` y entrada relativa `server/index.js`; en ese caso la compilación ocurrirá dos veces, por lo que para esta variante se recomienda mantener el preajuste Exprés sin comando. Hostinger asigna PORT; no hace falta fijarlo. Las herramientas de compilación están en `dependencies` para que se instalen incluso si `NODE_ENV=production`.
 
 ## 2. Crear MySQL e importar las tablas
 
