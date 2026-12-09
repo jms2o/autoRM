@@ -1,3 +1,4 @@
+import {wallMaterialSlabs,loopRegions} from './wallMaterials';
 import {uid,projectSchema,type Point,type Project,type DerivedView,type Sheet} from './model';
 import {bounds,wallPieces,lerp,distance,openingPose} from './geometry';
 import {componentTriangles,type Vertex3} from './componentGeometry';
@@ -37,23 +38,25 @@ export function convexView(mesh:Vertex3[][],view:DerivedView){
  const cut=clip(clip(hull(hits).map(p=>({...p,d:0})),'x',0,true),'x',length,false).map(p=>({x:p.x,y:p.y}));
  return {cut:cut.length>=3&&Math.abs(signedArea(cut))>1e-9?cut:[],projected};
 }
-export type DerivedShape={id:string;name:string;kind:string;cut:Point[][];projected:Point[][]};
+export type DerivedShape={id:string;name:string;kind:string;cut:Point[][];projected:Point[][];material?:string;color?:string;pattern?:'solid'|'diagonal'|'cross'};
 export function deriveView(project:Project,view:DerivedView){
  const shapes:DerivedShape[]=[],allowed=(id:string)=>!view.levelIds||view.levelIds.includes(id);
  const elevation=new Map(project.levels.map(l=>[l.id,l.elevation]));
  const visible=project.entities.filter(e=>allowed(e.levelId)&&project.layers.some(l=>l.id===e.layerId&&l.visible));
  const levels=project.levels.filter(l=>allowed(l.id));
- function object(id:string,name:string,kind:string,parts:Vertex3[][][]){
+ function object(id:string,name:string,kind:string,parts:Vertex3[][][],appearance?:Pick<DerivedShape,'material'|'color'|'pattern'>){
   const cuts:Point[][]=[],projections:Point[][]=[];
   for(const part of parts){const result=convexView(part,view);if(result.cut.length>=3)cuts.push(result.cut);if(result.projected.length>=3)projections.push(result.projected);}
   const cut=unionPolygons(cuts).loops,projected=unionPolygons(projections).loops;
-  if(cut.length||projected.length)shapes.push({id,name,kind,cut,projected});
+  if(cut.length||projected.length)shapes.push({id,name,kind,cut,projected,...appearance});
  }
  const parts=(triangles:Vertex3[][])=>{const result:Vertex3[][][]=[];for(let i=0;i<triangles.length;i+=12)result.push(triangles.slice(i,i+12));return result;};
  for(const c of project.components||[])if(allowed(c.levelId))object(c.id,c.name,c.kind,parts(componentTriangles(c,elevation.get(c.levelId)||0)));
  const walls=new Map(visible.filter(e=>e.type==='wall').map(e=>[e.id,e]));
+ const layered=visible.some(e=>e.type==='wall'&&e.styleId);
+ if(layered)for(const level of levels){const ws=visible.filter((e):e is Extract<typeof e,{type:'wall'}>=>e.type==='wall'&&e.levelId===level.id);const groups=new Map<string,{parts:Vertex3[][][];material:string;color:string;pattern:'solid'|'diagonal'|'cross'}>();for(const slab of wallMaterialSlabs(project,ws))for(const r of slab.regions){let group=groups.get(r.key);if(!group){group={parts:[],material:r.material,color:r.color,pattern:r.pattern};groups.set(r.key,group);}for(const region of loopRegions(r.loops))for(const t of regionTriangles(region))group.parts.push(regionSolid({points:t},level.elevation+slab.bottom,slab.top-slab.bottom));}let i=0;for(const g of groups.values())object(`wall-material-${level.id}-${i++}`,'Muro · '+g.material,'wall',g.parts,{material:g.material,color:g.color,pattern:g.pattern});}
  for(const e of visible){const z=elevation.get(e.levelId)||0;
-  if(e.type==='wall'){
+  if(e.type==='wall'&&!layered){
    const length=distance(e.a,e.b),angle=Math.atan2(e.b.y-e.a.y,e.b.x-e.a.x)*180/Math.PI;
    object(e.id,'Muro','wall',wallPieces(e,project.entities).map(piece=>{const at=lerp(e.a,e.b,(piece.start+piece.end)/(2*length));return componentTriangles({id:e.id,name:'Muro',kind:'beam',levelId:e.levelId,x:at.x,y:at.y,z:piece.bottom,width:piece.end-piece.start,depth:e.thickness,height:piece.top-piece.bottom,angle},z);}));
   }

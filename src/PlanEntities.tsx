@@ -1,3 +1,5 @@
+import {wallMaterialPlan} from '../shared/wallMaterials';
+import {MaterialPath} from './WallMaterialDrawing';
 import {SectionMarkers} from './DerivedViewDrawing';
 import {regionPath,regionArea,regionLabelPoint} from '../shared/polygons';
 import {componentPlanLines} from '../shared/componentGeometry';
@@ -6,7 +8,7 @@ import type {Entity,Project,Point,Wall} from '../shared/model';
 import {distance,lerp,openingPose,wallPolygon} from '../shared/geometry';
 import {arcPath} from '../shared/shapeMath';
 import {expandBlock} from '../shared/drawing';
-import {useMemo} from 'react';
+import {useId,useMemo} from 'react';
 import {wallFootprints,unionPolygons} from '../shared/wallJoin';
 import {dimensionPoints} from '../shared/dimensions';
 const pts=(p:Point[])=>p.map(v=>`${v.x},${v.y}`).join(' ');
@@ -15,13 +17,15 @@ export function PlanEntities({project,levelId,selected,onSelect,onComponentSelec
  const walls=new Map(project.entities.filter((e):e is Wall=>e.type==='wall').map(w=>[w.id,w]));
  const joined=useMemo(()=>project.joinWalls?project.layers.filter(l=>l.visible).map(layer=>{const ws=project.entities.filter((e):e is Wall=>e.type==='wall'&&e.levelId===levelId&&e.layerId===layer.id);const polygons=wallFootprints(ws);return {first:ws[0]?.id,polygons,edges:unionPolygons(polygons).edges,color:layer.color};}):[],[project,levelId]);
  const regions=useMemo(()=>new Map(project.entities.flatMap(e=>e.type==='polygonRoom'||e.type==='polygonSlab'?[[e.id,{at:regionLabelPoint(e),area:regionArea(e),path:regionPath(e)}] as const]:[])),[project.entities]);
+ const compound=es.some(e=>e.type==='wall'&&e.styleId),firstWall=es.find(e=>e.type==='wall')?.id,patternId=useId().replace(/[^a-zA-Z0-9_-]/g,'');
+ const materialRegions=useMemo(()=>compound?wallMaterialPlan(project,es.filter((e):e is Wall=>e.type==='wall')):[],[project,levelId,compound]);
  const bg=print?'#ffffff':'#111b29';
  const text=(at:Point,label:string,size=.19,color=print?'#283747':'#b1c0d0')=><text x={0} y={0} transform={`translate(${at.x} ${at.y}) scale(1 -1)`} textAnchor="middle" dominantBaseline="middle" fill={color} fontSize={size} fontFamily="Arial, sans-serif" letterSpacing={size*.03}>{label}</text>;
  return <g opacity={ghost?.15:1}>{(project.components||[]).filter(c=>c.levelId===levelId).map(c=><g key={c.id} data-component={c.id} onPointerDown={event=>{if(onComponentSelect){event.stopPropagation();onComponentSelect(c.id,event);}}}><polygon points={pts(footprint(c))} fill={print?'#ddd':'#467c9a'} fillOpacity={.3} stroke={selected?.includes(c.id)?'#efb965':print?'#222':'#74c8eb'} strokeWidth={.025}/>{componentPlanLines(c).map(([a,b],i)=><line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={print?'#222':'#74c8eb'} strokeWidth={.02} pointerEvents="none"/>)}{text({x:c.x,y:c.y},c.name,.16)}</g>)}{[...es].sort((a,b)=>(a.type==='hatch'?-2:a.type==='room'||a.type==='polygonRoom'||a.type==='polygonSlab'?-1:a.type==='wall'?0:1)-(b.type==='hatch'?-2:b.type==='room'||b.type==='polygonRoom'||b.type==='polygonSlab'?-1:b.type==='wall'?0:1)).map(e=>{
   const active=selected?.includes(e.id),layer=project.layers.find(l=>l.id===e.layerId),color=active?'#efb965':print?'#24384b':layer?.color||'#c6d3e1';
   const strokeWidth='strokeWidth'in e&&typeof e.strokeWidth==='number'?e.strokeWidth:.025;
   let shape:React.ReactNode;
-  if(e.type==='wall'){const group=joined.find(g=>g.first===e.id);shape=project.joinWalls?<>{group&&<g pointerEvents="none">{group.polygons.map((p,i)=><polygon key={i} points={pts(p)} fill={print?'#dbe1e6':'#63768b'}/>)}<path d={group.edges.map(([a,b])=>`M ${a.x} ${a.y} L ${b.x} ${b.y}`).join(' ')} fill="none" stroke={print?'#24384b':group.color} strokeWidth={.022}/></g>}<polygon points={pts(wallPolygon(e))} fill={active?'#866c41':'transparent'} fillOpacity={active?.6:1} stroke={active?color:'none'} strokeWidth={.022} pointerEvents="all"/></>:<polygon points={pts(wallPolygon(e))} fill={active?'#866c41':print?'#dbe1e6':'#63768b'} stroke={color} strokeWidth={.022}/>;}
+  if(e.type==='wall'){const group=joined.find(g=>g.first===e.id);shape=compound?<>{e.id===firstWall&&<g pointerEvents="none">{materialRegions.map((r,i)=><g key={r.key} data-wall-material={r.material}><MaterialPath d={r.loops.map(r=>'M '+r.map(p=>`${p.x} ${p.y}`).join(' L ')+' Z').join(' ')} color={r.color} pattern={r.pattern} id={patternId+'wall'+i}/></g>)}</g>}<polygon points={pts(wallPolygon(e))} fill={active?'#efb965':'transparent'} fillOpacity={active?.2:1} stroke={active?color:'none'} strokeWidth={.022} pointerEvents="all"/></>:project.joinWalls?<>{group&&<g pointerEvents="none">{group.polygons.map((p,i)=><polygon key={i} points={pts(p)} fill={print?'#dbe1e6':'#63768b'}/>)}<path d={group.edges.map(([a,b])=>`M ${a.x} ${a.y} L ${b.x} ${b.y}`).join(' ')} fill="none" stroke={print?'#24384b':group.color} strokeWidth={.022}/></g>}<polygon points={pts(wallPolygon(e))} fill={active?'#866c41':'transparent'} fillOpacity={active?.6:1} stroke={active?color:'none'} strokeWidth={.022} pointerEvents="all"/></>:<polygon points={pts(wallPolygon(e))} fill={active?'#866c41':print?'#dbe1e6':'#63768b'} stroke={color} strokeWidth={.022}/>;}
   else if(e.type==='line')shape=<line x1={e.a.x} y1={e.a.y} x2={e.b.x} y2={e.b.y} stroke={color} strokeWidth={strokeWidth}/>;
   else if(e.type==='circle')shape=<circle cx={e.center.x} cy={e.center.y} r={e.radius} fill="none" stroke={color} strokeWidth={strokeWidth}/>;
   else if(e.type==='arc')shape=<><path d={arcPath(e)} fill="none" stroke={color} strokeWidth={strokeWidth}/>{onSelect&&<path d={arcPath(e)} fill="none" stroke="transparent" strokeWidth={hitWidth} pointerEvents="stroke"/>}</>;

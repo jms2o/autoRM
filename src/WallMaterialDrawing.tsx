@@ -1,0 +1,3 @@
+export function MaterialPath({d,color,pattern,id,spacing=.08,strokeWidth=.012}:{d:string;color:string;pattern:'solid'|'diagonal'|'cross';id:string;spacing?:number;strokeWidth?:number}){
+ return <g><path d={d} fillRule="evenodd" fill={color} stroke="#364a57" strokeWidth={strokeWidth}/>{pattern!=='solid'&&<><defs><pattern id={id} width={spacing} height={spacing} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d={`M 0 0 H ${spacing}${pattern==='cross'?` M 0 0 V ${spacing}`:''}`} stroke="#364a57" strokeWidth={strokeWidth*.5}/></pattern></defs><path d={d} fillRule="evenodd" fill={`url(#${id})`} pointerEvents="none"/></>}</g>;
+}

@@ -61,3 +61,34 @@ export function wallSlabs(walls:Wall[],entities:Entity[]){
  }
  return slabs;
 }
+
+/** Partition a planar arrangement into non-overlapping labelled regions. */
+export function partitionPolygons(input:Point[][],classify:(p:Point)=>string|undefined){
+ const polys=input.filter(p=>p.length>=3&&Math.abs(signedArea(p))>1e-12),boxes=polys.map(box),groups=new Map<string,{edges:Edge[];seen:Set<string>}>();
+ const add=(label:string|undefined,a:Point,b:Point)=>{if(label===undefined)return;let group=groups.get(label);if(!group){group={edges:[],seen:new Set()};groups.set(label,group);}const id=key(a)+'>'+key(b);if(!group.seen.has(id)){group.seen.add(id);group.edges.push([a,b]);}};
+ for(let n=0;n<polys.length;n++)for(let k=0;k<polys[n].length;k++){
+  const a=polys[n][k],b=polys[n][(k+1)%polys[n].length],d=sub(b,a),length=distance(a,b),len2=length*length;if(length<1e-8)continue;const ts=[0,1];
+  for(let i=0;i<polys.length;i++){if(i===n||!overlaps(boxes[n],boxes[i]))continue;const p=polys[i];for(let j=0;j<p.length;j++){
+   const c=p[j],e=p[(j+1)%p.length],s=sub(e,c),q=sub(c,a),den=cross(d,s);
+   if(Math.abs(den)>1e-10*length*distance(c,e)){const t=cross(q,s)/den,u=cross(q,d)/den;if(t>1e-9&&t<1-1e-9&&u>=-1e-9&&u<=1+1e-9)ts.push(t);}
+   else if(Math.abs(cross(q,d))/length<1e-7)for(const pt of [c,e]){const t=((pt.x-a.x)*d.x+(pt.y-a.y)*d.y)/len2;if(t>1e-9&&t<1-1e-9)ts.push(t);}
+  }}
+  ts.sort((a,b)=>a-b);const unique=ts.filter((t,i)=>!i||Math.abs(t-ts[i-1])*length>1e-7);
+  for(let i=0;i<unique.length-1;i++){const u=lerp(a,b,unique[i]),v=lerp(a,b,unique[i+1]),m=lerp(u,v,.5),eps=Math.min(1e-6,distance(u,v)*.01),normal={x:-d.y/length*eps,y:d.x/length*eps},left=classify({x:m.x+normal.x,y:m.y+normal.y}),right=classify({x:m.x-normal.x,y:m.y-normal.y});if(left!==right){add(right,u,v);add(left,v,u);}}
+ }
+ return new Map([...groups].map(([label,g])=>[label,tracePartition(g.edges)]));
+}
+function tracePartition(edges:Edge[]){
+ const outgoing=new Map<string,number[]>();edges.forEach((e,i)=>outgoing.set(key(e[0]),[...(outgoing.get(key(e[0]))||[]),i]));
+ const used=new Set<number>(),loops:Point[][]=[];
+ for(let i=0;i<edges.length;i++){
+  if(used.has(i))continue;let current=i;const loop:Point[]=[];let closed=false;
+  for(let guard=0;guard<=edges.length;guard++){
+   if(used.has(current))break;used.add(current);const e=edges[current];loop.push(e[0]);if(key(e[1])===key(loop[0])){closed=true;break;}
+   const candidates=(outgoing.get(key(e[1]))||[]).filter(n=>!used.has(n));if(!candidates.length)break;
+   const incoming=Math.atan2(e[1].y-e[0].y,e[1].x-e[0].x);candidates.sort((a,b)=>{const turn=(i:number)=>((incoming-Math.atan2(edges[i][1].y-edges[i][0].y,edges[i][1].x-edges[i][0].x))%(2*Math.PI)+2*Math.PI)%(2*Math.PI);return turn(a)-turn(b);});current=candidates[0];
+  }
+  if(closed&&loop.length>=3)loops.push(loop);
+ }
+ return {edges,loops,area:Math.abs(loops.reduce((sum,p)=>sum+signedArea(p),0))};
+}

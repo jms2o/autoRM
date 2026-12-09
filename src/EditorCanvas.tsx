@@ -1,3 +1,4 @@
+import {styleThickness} from '../shared/wallStyles';
 import {placeViewLine} from '../shared/derivedViews';
 import {createPolygon,addPolygonHole} from '../shared/polygonEditing';
 import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react';
@@ -15,7 +16,7 @@ import {filletLines,hatchBoundary,insertBlock} from '../shared/drafting';
 import {dimensionTarget} from '../shared/dimensions';
 export type Tool=DrawingTool;
 export interface CanvasHandle {fit:()=>void;zoom:(factor:number)=>void;command:(value:string)=>void;cancel:(clearSelection?:boolean)=>void;hasAnchor:()=>boolean;finish:(close?:boolean)=>void;}
-export interface DrawSettings{sectionId:string;thickness:number;height:number;width:number;sill:number;label:string;offset:number;radius:number;hatchPattern:'diagonal'|'cross'|'solid';hatchSpacing:number;hatchAngle:number;blockId:string;blockScale:number;blockAngle:number;}
+export interface DrawSettings{wallStyleId:string;sectionId:string;thickness:number;height:number;width:number;sill:number;label:string;offset:number;radius:number;hatchPattern:'diagonal'|'cross'|'solid';hatchSpacing:number;hatchAngle:number;blockId:string;blockScale:number;blockAngle:number;}
 interface Props{project:Project;levelId:string;tool:Tool;settings:DrawSettings;selected:string[];setSelected:(ids:string[])=>void;commit:(p:Project)=>boolean;notify:(s:string)=>void;grid:boolean;ortho:boolean;polar:number|null;references:boolean;ghost:boolean;onPointer:(p:Point)=>void;onZoom:(n:number)=>void;onAction:(action:'erase'|'move'|'copy'|'scale'|'rotate'|'grips'|'properties'|'selectall')=>void;}
 export const EditorCanvas=forwardRef<CanvasHandle,Props>(function EditorCanvas(props,ref){
  const {project,levelId,tool,settings,selected,setSelected,commit,notify,grid,ortho,polar,references,ghost,onPointer,onZoom,onAction}=props;
@@ -98,7 +99,7 @@ export const EditorCanvas=forwardRef<CanvasHandle,Props>(function EditorCanvas(p
    try{const result=translateSelection(project,selected,dx,dy,tool==='copy');if(commit(result.project)){setSelected(result.ids);setAnchor(null);chainStart.current=null;notify(tool==='copy'?'Copia creada.':'Elementos desplazados.');}}catch(e){notify((e as Error).message);}return;
   }else if(distance(anchor,p)<.01){notify('La longitud debe ser mayor a 0.01 m.');return;}
   else if(tool==='sectionLine'){try{if(commit(placeViewLine(project,settings.sectionId||undefined,anchor,p))){setAnchor(null);notify('Línea guardada. Abre Cortes / fachadas para dirección, profundidad y LAYOUT.');}}catch(e){notify((e as Error).message);}return;}
-  else if(tool==='wall')entity={...base,type:'wall',a:anchor,b:p,thickness:settings.thickness,height:settings.height};
+  else if(tool==='wall'){const style=project.wallStyles?.find(s=>s.id===settings.wallStyleId);entity={...base,type:'wall',a:anchor,b:p,thickness:style?styleThickness(style):settings.thickness,height:settings.height,styleId:style?.id};}
   else if(tool==='line')entity={...base,type:'line',a:anchor,b:p};
   else if(tool==='dimension')entity={...base,type:'dimension',a:anchor,b:p,offset:.65,targetId:dimensionTarget(anchor,p,project,levelId)};
   else if(tool==='room')entity={...base,type:'room',a:anchor,b:p,name:settings.label||'Nuevo espacio'};

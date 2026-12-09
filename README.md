@@ -50,8 +50,8 @@ El ajuste a referencias incluye intersecciones línea/línea y línea/círculo y
 
 ### Límites generales
 
-- DXF es exportación de geometría básica, no un intercambio CAD completo: cotas descompuestas, textos ASCII, contornos de muro sin recorte de vanos. Una unidad equivale a un metro. Abrir con unidades metros en el CAD de destino.
-- Las cantidades son estimaciones geométricas: no descuentan solapamientos de habitaciones ni uniones de muros. No son presupuestos ni cálculos estructurales.
+- DXF es exportación de geometría básica, no un intercambio CAD completo: cotas descompuestas, textos ASCII; los muros de una capa conservan sus contornos anteriores y los compuestos exportan límites con vanos simbólicos (v0.13). Una unidad equivale a un metro. Abrir con unidades metros en el CAD de destino.
+- Las cantidades son estimaciones geométricas. El resumen lateral conserva sus sumas por objeto; Presupuesto calcula uniones por nivel y materiales netos como se describe en las entregas posteriores. No son cálculos estructurales.
 - El área corresponde a rectángulos dibujados manualmente; no detecta recintos cerrados.
 - Los espacios rectangulares conservan su piso visual implícito. Las losas editables rectangulares y poligonales tienen el alcance descrito en v0.5 y v0.11.
 - No hay DWG, IFC, MEP, restricciones paramétricas generales ni cálculo estructural. La importación DXF, los objetos de arquitectura y las vistas verticales tienen el alcance descrito en las entregas posteriores.
@@ -66,7 +66,7 @@ Las pruebas comprueban integridad del modelo, aberturas, volumen neto, eliminaci
 
 ## Preparación para Hostinger Business + MySQL
 
-Destino solicitado: `betaulountasociados.com`. **No se ha desplegado ni modificado el dominio.**
+Destino actual: **https://stately-beige-shark-17.hostingersite.com/**. No conectar ni modificar `betaulountasociados.com` ni sus DNS.
 
 El directorio `server/` contiene una implementación inicial Express/MySQL de cuentas, sesiones y versiones. No está conectado ni validado contra una base de datos real. Antes de producción requiere pruebas de integración y revisión operativa.
 
@@ -208,7 +208,7 @@ Pruebas de compatibilidad JSON, entradas y referencias, volumen de malla triangu
 
 Cada compilación emite `version.json` con versión, commit cuando Git está disponible y hash del código `src/` + `shared/`. Permite contrastar el contenido desplegado entre Hostinger y Sites; un push o una respuesta HTTP 200 no demuestra por sí solo que el commit esté en producción. Sites sigue siendo una publicación estática con almacenamiento local, independiente del servidor Express/MySQL de Hostinger.
 
-Trazo Studio sigue siendo una herramienta de anteproyecto. **No emite cálculos estructurales certificados ni planos ejecutivos certificados.** Para acercarse a AutoCAD Architecture faltan un motor de sólidos y edición CAD más amplio, muros compuestos, recintos/losas poligonales, escaleras y cubiertas complejas, cortes/fachadas completos, documentación y estilos profesionales, referencias externas, intercambio DWG/IFC fiable, coordinación MEP y colaboración.
+Trazo Studio sigue siendo una herramienta de anteproyecto. **No emite cálculos estructurales certificados ni planos ejecutivos certificados.** Para acercarse a AutoCAD Architecture faltan un motor de sólidos y edición CAD más amplio, encuentros multicapa constructivos, escaleras y cubiertas complejas, cortes/fachadas completos, documentación y estilos profesionales, referencias externas, intercambio DWG/IFC fiable, coordinación MEP y colaboración.
 
 
 ## v0.11 — Espacios y losas poligonales con huecos
@@ -284,3 +284,44 @@ Máximo 50 vistas por proyecto; longitud de línea entre 0.01 y 10000 m, profund
 Pruebas de compatibilidad JSON y referencias, recorte por ancho/dirección/profundidad, varios niveles, muros con puertas/ventanas, huecos y concavidad, escaleras y pendientes de rampas/cubiertas, giro conjunto de modelo y línea, cambios posteriores del modelo y cotas de nivel. Se comprueban escalas físicas SVG, independencia de ventanas, edición inmutable y separación entre cortado/proyectado. Revisión local en Edge/Playwright: colocación de línea, arrastre y Deshacer, edición numérica de dirección/profundidad, LAYOUT, actualización de una losa tras insertarla, SVG/PDF y reapertura JSON, sin errores JavaScript.
 
 Validación de entrega: `npm run build:hostinger` correcto y **104 pruebas aprobadas** en `npm test`. Se conserva **https://stately-beige-shark-17.hostingersite.com/** y se contrastan `/version.json` (versión, commit y hash) y `/api/health` tras el push. No conectar ni modificar `betaulountasociados.com` o sus DNS. Las vistas siguen siendo de anteproyecto y no constituyen cálculo estructural ni planos ejecutivos certificados.
+
+
+## v0.13 — Estilos reutilizables de muros rectos compuestos
+
+**Estilos de muro** abre una biblioteca guardada dentro de cada proyecto. **Nuevo estilo**, **Duplicar estilo** y **Aplicar estilo** permiten preparar un borrador con capas ordenadas: nombre, material, espesor, color y apariencia sólida, diagonal o cruzada. Se pueden añadir, quitar y subir/bajar capas. Aplicar confirma el borrador en un solo paso de Deshacer y actualiza el espesor de todos los muros vinculados. No modifica las bibliotecas de otros proyectos.
+
+Selecciona uno o varios muros y usa **Asignar estilo a selección**; para uno, también está **Estilo de muro** en Propiedades. **Convertir selección a una capa** conserva el espesor total y desvincula el estilo. Los proyectos anteriores mantienen sus muros genéricos de una sola capa, sin conversión automática. Para dibujar con un estilo, activa Muro y elige **Estilo para nuevos muros** en Propiedades. El estilo se resuelve al crear cada tramo; longitud, posición y altura siguen editándose numéricamente o con las herramientas existentes.
+
+El orden va desde la izquierda a la derecha del eje A→B. **Invertir capas** cambia el lado de los acabados sin mover el eje. Espejo conserva físicamente los lados reflejados invirtiendo el orden; copia, giro, mover, desfase, recortar, extender y copia de planta conservan las referencias del estilo. **Escalar un muro con estilo escala su planta y sus vanos, conservando el espesor definido por el estilo**; en muros genéricos se conserva la regla anterior de escalar también el espesor. Alturas y elevaciones permanecen iguales.
+
+### Representación y encuentros
+
+Planta, ventanas LAYOUT de planta, SVG e impresión/PDF muestran límites, colores y patrones de las capas. Puertas y ventanas interrumpen todas las capas en planta simbólica. La vista 3D extruye las regiones por material, conserva sus colores y abre los vanos con antepecho/dintel en todas las capas. Los patrones son gráficos de documentación, no texturas 3D; los colores de estilos no se sustituyen con el color global ni el envejecimiento artístico del render.
+
+Cortes/fachadas usan las mismas regiones de material por altura, con sus huecos reales, niveles y visibilidad. En corte se muestran relleno/patrón y contorno fuerte; en proyección, color y trazo fino. Los cambios de estilo o geometría actualizan también las vistas insertadas en LAYOUT. No hay eliminación de líneas ocultas; las proyecciones de materiales/objetos superpuestos pueden coincidir. Se conserva el límite de 100 etiquetas y no se evita su solape.
+
+El contorno exterior procede de las uniones existentes de muros, incluidos encuentros L, T y cruz. Se **particiona** esa envolvente: cada región pertenece a un único material, sin duplicar volumen en intersecciones. En solapes, tienen prioridad las bandas finitas del muro con ID menor (orden lexicográfico), después sus prolongaciones para cubrir las esquinas; el remanente geométrico se asigna a la primera capa del primer muro. La prioridad es estable al reordenar las entidades y no es una prioridad constructiva de núcleos/acabados. Desactivar unión quita los parches de esquina, pero la partición sigue evitando duplicar intersecciones. No se modelan retornos de acabado en jambas, encuentros constructivos editables, membranas de espesor cero, muros curvos, inclinados o perfiles variables.
+
+### Cantidades y presupuesto
+
+**Construcción → Presupuesto opcional → Calcular cantidades y presupuesto** incluye una tabla de volumen neto por material (m³), todos los niveles y capas ocultas. Descuenta uniones y vanos por franjas de altura. Los muros antiguos se agrupan como **Muro genérico**. Nombres de material iguales (tras quitar espacios exteriores, distinguiendo mayúsculas) suman cantidades aunque tengan colores/patrones diferentes. En los encuentros el reparto entre materiales sigue la prioridad geométrica descrita; la suma coincide con el volumen unido neto anterior.
+
+Cada partida puede usar **Volumen de muro por material (m³)** y seleccionar el material. Consumo/factor convierte los m³ a unidades de compra; desperdicio afecta sólo al material y la mano de obra se aplica a cantidad neta. No hay catálogo de densidades, rendimientos ni precios automáticos. Si se renombra un material, una partida con el nombre anterior muestra aviso y su base será cero hasta reasignarlo. No hay cantidades certificadas, comprobación de cargas ni dimensionamiento estructural. El resumen lateral sigue sumando muros individualmente; para cantidades sin solapes usa Presupuesto.
+
+DXF R12 exporta líneas de los límites de regiones en planta y rótulos de material ASCII, con discontinuidades simbólicas de ancho completo en puertas/ventanas. No transmite colores/patrones, capas constructivas nativas, sólidos 3D ni semántica editable de estilos. Los muros genéricos sin estilos conservan la exportación anterior. **Conserva `.trazo.json` para los estilos editables.**
+
+### Persistencia, límites y comprobación real de MySQL
+
+Se mantiene `schemaVersion: 1`; `wallStyles`, `wall.styleId` y `wall.styleFlipped` son opcionales. JSON, autoguardado local, revisiones y el documento MySQL conservan la biblioteca y sus asignaciones. No requiere migración SQL. Se rechazan referencias inexistentes, IDs/nombres de estilo duplicados, espesor de muro distinto del total del estilo, capas vacías, números no finitos y colores inválidos. Máximo 100 estilos por proyecto, 1–12 capas por estilo, 0.001–2 m por capa y 0.05–2 m de espesor total. Aplicar/convertir estilos protege muros y vanos en capas bloqueadas. Las operaciones inválidas no dejan cambios parciales. La partición es numérica con tolerancias; no se ha medido rendimiento para proyectos grandes ni GPU real.
+
+La comprobación de persistencia se puede repetir contra la API real con una cuenta de prueba existente, definiendo `TRAZO_TEST_EMAIL` y `TRAZO_TEST_PASSWORD` **en el entorno**, o crear una cuenta dedicada con credenciales aleatorias sólo en memoria:
+
+```powershell
+node --import tsx scripts/verify-mysql.ts --base https://stately-beige-shark-17.hostingersite.com/ --create-account
+```
+
+La opción de creación requiere registro habilitado y deja una cuenta/proyecto QA identificable para auditoría; no toca proyectos existentes. El script no imprime ni guarda correo, contraseña o cookies. Guarda y recupera una primera revisión con estilo y ventana, cambia el estilo, guarda la segunda, comprueba el conflicto 409, cierra sesión, vuelve a autenticarse y recupera tanto la revisión actual como la histórica desde las rutas SQL. Comprueba igualdad del documento completo y cantidades recalculadas. Un `/api/health` correcto por sí solo **no** prueba este ciclo. Sites sigue usando guardado local y no usa la base MySQL de Hostinger.
+
+Validación: `npm run build:hostinger` y `npm test` (**113 pruebas**) más revisión Edge/Playwright de creación/edición/duplicación/asignación de estilos, espesores numéricos, Deshacer/Rehacer real, creación de muros, planta, WebGL, presupuesto por material, cortes, LAYOUT, SVG/PDF y reapertura local. Pruebas automáticas de compatibilidad, errores, bloqueo, vanos en cada capa, L/T/cruz/coincidencias/encuentro oblicuo, ausencia de solapes de materiales, volumen de malla, varios niveles, estilos distintos, espejo/escala, presupuesto y actualización posterior del modelo.
+
+Se publica únicamente en **https://stately-beige-shark-17.hostingersite.com/** y el Site existente. La entrega comprueba por separado el commit/hash de `/version.json`, `/api/health` y el ciclo autenticado anterior. No modificar `betaulountasociados.com` ni sus DNS. Para acercarse a AutoCAD Architecture siguen faltando prioridades y encuentros constructivos por núcleo/acabado, edición CAD y sólidos más amplia, HLR, documentación profesional, referencias externas, intercambio DWG/IFC fiable, coordinación MEP y colaboración. El resultado es de anteproyecto, sin certificación estructural ni ejecutiva.

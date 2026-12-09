@@ -1,3 +1,4 @@
+import {wallMaterialSlabs,loopRegions} from '../shared/wallMaterials';
 import {regionSolid} from '../shared/polygons';
 import {componentTriangles} from '../shared/componentGeometry';
 import {useEffect,useRef,useState} from 'react';
@@ -38,6 +39,7 @@ export default function View3D({project,levelId,allLevels,renderMode=false}){
   const walls=new Map(visible.filter(e=>e.type==='wall').map(w=>[w.id,w]));
   const individualWalls=(ws,elevation)=>{for(const e of ws){const length=distance(e.a,e.b),angle=Math.atan2(e.b.y-e.a.y,e.b.x-e.a.x);for(const p of wallPieces(e,project.entities)){const c=lerp(e.a,e.b,(p.start+p.end)/2/length);box(p.end-p.start,p.top-p.bottom,e.thickness,c.x,elevation+(p.top+p.bottom)/2,-c.y,materials.wall,angle);}}};
   for(const level of visibleLevels){const ws=[...walls.values()].filter(w=>w.levelId===level.id);
+   if(ws.some(w=>w.styleId)){for(const slab of wallMaterialSlabs(project,ws))for(const region of slab.regions){const key='skin:'+region.key;const material=materials[key]||(materials[key]=new THREE.MeshStandardMaterial({color:region.color,roughness:.85}));for(const group of loopRegions(region.loops)){const shape=new THREE.Shape(group.points.map(p=>new THREE.Vector2(p.x,p.y)));shape.holes=group.holes.map(h=>new THREE.Path(h.map(p=>new THREE.Vector2(p.x,p.y))));const geo=new THREE.ExtrudeGeometry(shape,{depth:slab.top-slab.bottom,bevelEnabled:false,steps:1});const mesh=new THREE.Mesh(geo,material);mesh.rotation.x=-Math.PI/2;mesh.position.y=level.elevation+slab.bottom;mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);}}continue;}
    if(!project.joinWalls){individualWalls(ws,level.elevation);continue;}
    try{for(const slab of wallSlabs(ws,project.entities)){
     const outer=slab.loops.filter(p=>signedArea(p)<0).map(p=>({p,area:Math.abs(signedArea(p)),holes:[]}));

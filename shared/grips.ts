@@ -10,7 +10,7 @@ export function grips(p:Project,id:string,scale=45):Grip[]{
  if(p.layers.find(l=>l.id===e.layerId)?.locked)return [];
  const b=bounds([e],p.blocks),center={x:(b.minX+b.maxX)/2,y:(b.minY+b.maxY)/2};let scalarIndex=0;
  const scalar=(key:string,label:string,value:number)=>val(key,label,value,{x:center.x+(scalarIndex++-1)*gap,y:b.maxY+gap});
- if('a'in e){pt('a','Inicio',e.a);pt('b','Final',e.b);if(e.type==='wall'){scalar('thickness','Espesor',e.thickness);scalar('height','Altura',e.height);}if(e.type==='dimension')scalar('offset','Separación de cota',e.offset);if(e.type==='room'){pt('corner1','Esquina',{x:e.a.x,y:e.b.y});pt('corner2','Esquina',{x:e.b.x,y:e.a.y});}}
+ if('a'in e){pt('a','Inicio',e.a);pt('b','Final',e.b);if(e.type==='wall'){if(!e.styleId)scalar('thickness','Espesor',e.thickness);scalar('height','Altura',e.height);}if(e.type==='dimension')scalar('offset','Separación de cota',e.offset);if(e.type==='room'){pt('corner1','Esquina',{x:e.a.x,y:e.b.y});pt('corner2','Esquina',{x:e.b.x,y:e.a.y});}}
  if(e.type==='polygonRoom'||e.type==='polygonSlab'){(e.holes||[]).forEach((h,r)=>h.forEach((p,i)=>pt(`hole:${r}:${i}`,`Hueco ${r+1} · vértice ${i+1}`,p)));scalar('z','Elevación relativa',e.z);if(e.type==='polygonSlab')scalar('thickness','Espesor de losa',e.thickness);}
  if('points'in e)e.points.forEach((point,i)=>pt('vertex:'+i,'Vértice '+(i+1),point));
  if('center'in e){pt('center','Centro',e.center);pt('radius','Radio',arcPoint(e.center,e.radius,e.type==='arc'?e.startAngle+e.sweep/2:0));if(e.type==='arc'){pt('start','Inicio de arco',arcPoint(e.center,e.radius,e.startAngle));pt('end','Fin de arco',arcPoint(e.center,e.radius,e.startAngle+e.sweep));}}

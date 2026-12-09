@@ -3,6 +3,7 @@ import {componentSchema,costRowSchema} from './construction';
 import {validPolygon,hatchStrokes} from './shapeMath';
 import {expandBlock} from './drawing';
 import {regionError} from './polygons';
+import {wallStyleSchema,styleThickness} from './wallStyles';
 
 const coord=z.number().finite().min(-100000).max(100000);
 export const pointSchema=z.object({x:coord,y:coord});
@@ -22,7 +23,7 @@ const primitiveSchemas=[
 export const primitiveSchema=z.discriminatedUnion('type',primitiveSchemas);
 export const entitySchema=z.discriminatedUnion('type',[
  ...primitiveSchemas,
- z.object({...base,type:z.literal('wall'),...segment,thickness:z.number().min(.05).max(2),height:z.number().min(.1).max(30)}),
+ z.object({...base,type:z.literal('wall'),...segment,thickness:z.number().min(.05).max(2),height:z.number().min(.1).max(30),styleId:id.optional(),styleFlipped:z.boolean().optional()}),
  z.object({...base,type:z.literal('dimension'),...segment,offset:z.number().min(-100).max(100),targetId:id.optional()}),
  z.object({...base,type:z.literal('room'),...segment,name:z.string().min(1).max(120)}),
  z.object({...base,...region,type:z.literal('polygonRoom')}),
@@ -42,6 +43,7 @@ export const derivedViewSchema=z.object({id,name:z.string().trim().min(1).max(80
 const viewportSchema=z.object({x:z.number().min(0).max(420),y:z.number().min(0).max(297),w:z.number().min(10).max(420),h:z.number().min(10).max(297),scale:z.number().min(1).max(5000),centerX:coord,centerY:coord,levelId:id,viewId:id.optional()});
 export const sheetSchema=z.object({id,name:z.string().min(1).max(80),paper:z.enum(['A3','A4']),viewport:viewportSchema,extraViewports:z.array(viewportSchema).max(7).optional(),marks:z.array(paperMarkSchema).max(2000),titleBlock:z.object({enabled:z.boolean(),projectName:z.string().max(120),client:z.string().max(120),author:z.string().max(120),revision:z.string().max(40),date:z.string().max(40)}).optional(),openingSchedule:z.object({enabled:z.boolean(),x:z.number().min(0).max(420),y:z.number().min(0).max(297)}).optional()});
 export const projectSchema=z.object({
+ wallStyles:z.array(wallStyleSchema).max(100).optional(),
  views:z.array(derivedViewSchema).max(50).optional(),
  components:z.array(componentSchema).max(2000).optional(),costRows:z.array(costRowSchema).max(500).optional(),
  sheets:z.array(sheetSchema).max(30).optional(),
@@ -51,6 +53,9 @@ export const projectSchema=z.object({
  entities:z.array(entitySchema).max(20000),blocks:z.array(blockSchema).max(100).default([]),joinWalls:z.boolean().default(true)
 }).superRefine((p,ctx)=>{
  const fail=(message:string)=>ctx.addIssue({code:'custom',message});
+ const styles=p.wallStyles||[];if(new Set(styles.map(s=>s.id)).size!==styles.length||new Set(styles.map(s=>s.name.toLocaleLowerCase())).size!==styles.length)fail('Estilos con IDs o nombres duplicados.');
+ for(const w of p.entities)if(w.type==='wall'&&w.styleId){const s=styles.find(s=>s.id===w.styleId);if(!s)fail('Muro con estilo inexistente.');else if(Math.abs(w.thickness-styleThickness(s))>1e-8)fail('El espesor del muro no coincide con su estilo. Edita las capas del estilo.');}
+ for(const row of p.costRows||[])if(row.source==='wallMaterial'&&!row.material?.trim())fail('Selecciona un material para la partida.');
  if(new Set((p.views||[]).map(v=>v.id)).size!==(p.views||[]).length)fail('Identificadores de vistas duplicados.');
  for(const v of p.views||[]){const len=Math.hypot(v.b.x-v.a.x,v.b.y-v.a.y);if(len<.01||len>10000)fail('La línea de vista debe medir entre 0.01 y 10000 m.');if(v.levelIds?.some(id=>!p.levels.some(l=>l.id===id)))fail('Vista con nivel inexistente.');}
  for(const s of p.sheets||[])for(const v of [s.viewport,...(s.extraViewports||[])])if(v.viewId&&!p.views?.some(d=>d.id===v.viewId))fail('Ventana con vista inexistente. Quita su vínculo antes de borrar la vista.');

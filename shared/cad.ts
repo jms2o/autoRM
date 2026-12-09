@@ -55,7 +55,7 @@ export function transformSelection(p:Project,ids:string[],t:Transform){
   if(e.type==='block')return {...e,id,at:transformPoint(e.at,t),angle:degrees(t.kind==='rotate'?e.angle+t.angle:mirror?angle-e.angle:e.angle),scale:e.scale*factor,mirror:mirror?!e.mirror:e.mirror};
   if('wallId'in e)return {...e,id,wallId:idMap.get(e.wallId)!,width:e.width*factor,flip:mirror?!e.flip:e.flip};
   if('a'in e){const moved={...e,id,a:transformPoint(e.a,t),b:transformPoint(e.b,t)};
-   if(moved.type==='wall')return {...moved,thickness:moved.thickness*factor};
+   if(moved.type==='wall')return {...moved,thickness:moved.styleId?moved.thickness:moved.thickness*factor,styleFlipped:mirror?!moved.styleFlipped:moved.styleFlipped};
    if(moved.type==='dimension')return {...moved,offset:moved.offset*factor*(mirror?-1:1)};
    return moved;
   }

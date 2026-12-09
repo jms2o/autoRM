@@ -1,3 +1,4 @@
+import {wallMaterialOpeningPlan,loopRegions} from '../shared/wallMaterials';
 import {regionRings,regionLabelPoint,regionArea} from '../shared/polygons';
 import {componentPlanLines} from '../shared/componentGeometry';
 import {footprint} from '../shared/construction';
@@ -24,10 +25,12 @@ export function printDrawing(p:Project,levelId:string,scale:number,paper:'A4'|'A
 export function toDxf(p:Project,levelId:string){const out:string[]=[];const pair=(c:number,v:string|number)=>out.push(String(c),String(v));const line=(a:Point,b:Point,layer:string)=>{pair(0,'LINE');pair(8,layer);pair(10,a.x);pair(20,a.y);pair(30,0);pair(11,b.x);pair(21,b.y);pair(31,0);};const label=(at:Point,value:string,size:number,layer:string)=>{pair(0,'TEXT');pair(8,layer);pair(10,at.x);pair(20,at.y);pair(30,0);pair(40,size);pair(1,value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,'?'));};
  pair(0,'SECTION');pair(2,'HEADER');pair(9,'$ACADVER');pair(1,'AC1009');pair(0,'ENDSEC');pair(0,'SECTION');pair(2,'TABLES');pair(0,'TABLE');pair(2,'LAYER');pair(70,p.layers.length);for(const l of p.layers){pair(0,'LAYER');pair(2,l.id);pair(70,0);pair(62,7);pair(6,'CONTINUOUS');}pair(0,'ENDTAB');pair(0,'ENDSEC');pair(0,'SECTION');pair(2,'ENTITIES');
  const walls=new Map(p.entities.filter((e):e is Wall=>e.type==='wall').map(w=>[w.id,w]));
- if(p.joinWalls){for(const layer of p.layers.filter(l=>l.visible)){const ws=p.entities.filter((e):e is Wall=>e.type==='wall'&&e.levelId===levelId&&e.layerId===layer.id);for(const [a,b] of unionPolygons(wallFootprints(ws)).edges)line(a,b,layer.id);}}
+ const compound=p.entities.some(e=>e.type==='wall'&&e.levelId===levelId&&e.styleId),visibleWalls=p.entities.filter((e):e is Wall=>e.type==='wall'&&e.levelId===levelId&&p.layers.some(l=>l.id===e.layerId&&l.visible));
+ if(compound){for(const r of wallMaterialOpeningPlan(p,visibleWalls)){for(const ring of r.loops)ring.forEach((a,i)=>line(a,ring[(i+1)%ring.length],'walls'));for(const region of loopRegions(r.loops))label(region.points[0],r.material,.08,'walls');}}
+ if(!compound&&p.joinWalls){for(const layer of p.layers.filter(l=>l.visible)){const ws=p.entities.filter((e):e is Wall=>e.type==='wall'&&e.levelId===levelId&&e.layerId===layer.id);for(const [a,b] of unionPolygons(wallFootprints(ws)).edges)line(a,b,layer.id);}}
  for(const c of (p.components||[]).filter(c=>c.levelId===levelId)){const ps=footprint(c);ps.forEach((a,i)=>line(a,ps[(i+1)%4],'drawing'));componentPlanLines(c).forEach(([a,b])=>line(a,b,'drawing'));label({x:c.x,y:c.y},c.name,.16,'drawing');}
  for(const e of expandEntities(p.entities.filter(e=>e.levelId===levelId&&p.layers.find(l=>l.id===e.layerId)?.visible),p.blocks)){const layer=e.layerId;
-  if(e.type==='wall'){if(p.joinWalls)continue;const ps=wallPolygon(e);ps.forEach((v,i)=>line(v,ps[(i+1)%4],layer));}
+  if(e.type==='wall'){if(compound||p.joinWalls)continue;const ps=wallPolygon(e);ps.forEach((v,i)=>line(v,ps[(i+1)%4],layer));}
   else if(e.type==='line')line(e.a,e.b,layer);
   else if(e.type==='circle'){pair(0,'CIRCLE');pair(8,layer);pair(10,e.center.x);pair(20,e.center.y);pair(30,0);pair(40,e.radius);}
   else if(e.type==='arc'){pair(0,'ARC');pair(8,layer);pair(10,e.center.x);pair(20,e.center.y);pair(30,0);pair(40,e.radius);pair(50,degrees(e.sweep>0?e.startAngle:e.startAngle+e.sweep));pair(51,degrees(e.sweep>0?e.startAngle+e.sweep:e.startAngle));}
