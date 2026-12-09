@@ -10,6 +10,7 @@ import type {RowDataPacket} from 'mysql2';
 import {databaseConfigured,db} from './db';
 import {hashPassword,tokenHash,verifyPassword} from './security';
 import {projectSchema} from '../shared/model';
+import {allowedOrigins} from './origins';
 
 const app=express(),production=process.env.NODE_ENV==='production';
 if(production&&!process.env.APP_ORIGIN)throw new Error('APP_ORIGIN is required in production.');
@@ -20,8 +21,8 @@ app.use(express.json({limit:'8mb'}));
 app.use('/api',(_req,res,next)=>{res.setHeader('Cache-Control','no-store');next();});
 app.use('/api',(req,res,next)=>{
  if(['POST','PUT','PATCH','DELETE'].includes(req.method)){
-  const origins=production?[process.env.APP_ORIGIN]:[process.env.APP_ORIGIN,'http://localhost:5173','http://127.0.0.1:5173','http://localhost:3000','http://127.0.0.1:3000'];
-  if(!req.headers.origin||!origins.includes(req.headers.origin)){res.status(403).json({error:'Origen no permitido.'});return;}
+  const origins=allowedOrigins(production,process.env.APP_ORIGIN);
+  if(!req.headers.origin||!origins.has(req.headers.origin)){res.status(403).json({error:'Origen no permitido.'});return;}
   if(!req.is('application/json')){res.status(415).json({error:'Se requiere JSON.'});return;}
  }
  next();
