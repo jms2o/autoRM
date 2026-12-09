@@ -135,3 +135,13 @@ La ampliación no completa toda la hoja de ruta: siguen pendientes edición 2D a
 El sol es una trayectoria ilustrativa, sin ubicación, calendario ni efemérides. El envejecimiento es artístico y no calcula durabilidad, cargas ni seguridad. No es fotorrealismo profesional ni trazado de rayos.
 
 Validación v0.6: 69 pruebas automatizadas aprobadas y compilación correcta. En navegador se comprobó G, selección, arrastre de espesor de muro (0.18 → 0.40 m) y deshacer (0.18 m). El navegador de pruebas no dispone de WebGL: se verificó el mensaje de fallback, pero quedan pendientes la revisión visual de materiales/animación y la descarga PNG en un equipo con aceleración gráfica. El resto de la hoja de ruta de v0.5 sigue pendiente; esta entrega no representa equivalencia con AutoCAD.
+
+## v0.7 — Trazado preciso y hojas LAYOUT
+
+- Orto F8 y rastreo polar F10 independientes. `POLAR 30` configura el incremento; la barra ofrece 15°, 30°, 45°, 60° y 90°. Orto tiene prioridad si ambos están activos. El rastreo polar guía dentro de 7° del ángulo configurado; las referencias a objetos conservan prioridad.
+- Tras el primer punto, mueve el cursor y escribe una distancia seguida de Enter. Las coordenadas absolutas `x,y`, relativas `@dx,dy` y polares `@distancia<ángulo` siguen disponibles. Los espacios rectangulares aceptan dos esquinas o `@ancho,alto`; no se bloquean por Orto. Barra espaciadora repite o termina un comando desde el lienzo.
+- En selección, arrastra desde un área vacía: izquierda a derecha incluye objetos contenidos; derecha a izquierda cruza objetos. Shift agrega resultados. Clic derecho en la selección abre Mover, Copiar, Escalar, Girar, controles, Propiedades y Borrar.
+- Dibujo 2D oculta las herramientas de muros, puertas, ventanas, espacios, Construcción, Modelo 3D y Render. Arquitectura mantiene el plano 2D como origen del edificio y las vistas 3D derivadas.
+- MODEL y hojas LAYOUT: papel A3/A4 horizontal, varias ventanas de planta con nivel, posición, tamaño, centro y escala independientes, anotaciones de línea, rectángulo y texto en papel, exportación SVG y salida de impresión/PDF. Las hojas se guardan en `.trazo.json` y MySQL junto con el proyecto. Cada ventana recorta su planta, sin cambiar el modelo.
+
+El LAYOUT es una primera implementación: faltan cotas asociativas de papel, cajetines, estilos de impresión CTB/STB, ventanas con rotación y geometría editable completa sobre la hoja. Los objetos 3D siguen siendo una visualización de elementos arquitectónicos y no un modelador sólido CAD.
