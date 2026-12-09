@@ -1,0 +1,137 @@
+# autoRM · Trazo Studio
+
+Editor arquitectónico web, primera entrega funcional. **No es AutoCAD ni ofrece equivalencia completa con AutoCAD Architecture/MEP.**
+
+## Versión publicada en ChatGPT Sites
+
+React + TypeScript + Vite, plano vectorial SVG y visualización Three.js. Los documentos se almacenan localmente en el navegador. Cada guardado explícito conserva hasta 10 versiones por proyecto. Exportar `.trazo.json` permite conservar una copia fuera del navegador. No se ha conectado MySQL en Sites.
+
+### Funciones implementadas
+
+- Barra de comandos con alias en español e inglés, autocompletado, historial y catálogo `HELP`. Incluye `LINE`, `WALL`, `COPY`, `MOVE`, `ERASE`, `ZOOM`, `SAVE` y controles de vista.
+- Área de dibujo ampliada, paneles de capas, propiedades y herramientas ocultables; `Ctrl+0` o `CLEANSCREEN` alterna el modo ampliado. Las preferencias de paneles se conservan en este navegador.
+- `COPY` por punto base y destino conserva las aberturas del muro copiado. Coordenadas numéricas y distancias, `FINISH` para terminar y `CLOSE` para cerrar cadenas de líneas o muros.
+
+- Muros rectos con longitud, espesor y altura; puertas y ventanas hospedadas en muros con validación de ancho, altura y solapamientos.
+- Líneas, círculos, espacios rectangulares, textos y cotas lineales.
+- Selección múltiple con Shift, mover, duplicar, eliminar, deshacer y rehacer.
+- Coordenadas absolutas `x,y`, relativas `@dx,dy` y polares `@distancia<ángulo`.
+- Rejilla de 0.10 m, modo ortogonal y referencias a extremos, centros y puntos medios.
+- Capas con visibilidad, color y bloqueo; niveles con elevación y copia de plantas.
+- Vista 3D del modelo con huecos reales de aberturas, órbita y niveles.
+- Resumen geométrico de superficies, longitudes y volumen de muros.
+- Importación/exportación del formato nativo, exportación SVG y geometría DXF R12.
+- Impresión/PDF mediante el navegador, papel A3/A4 y escala explícita.
+
+### Edición 2D v0.3
+
+La cinta tiene pestañas **Dibujar** y **Modificar**; ambas pueden ocultarse. Las operaciones entran en el historial de deshacer/rehacer y en el guardado local.
+
+| Comando | Uso |
+| --- | --- |
+| `TRIM` / `RECORTAR` | Selecciona límites con Shift, activa el comando y pulsa el tramo que quitarás. Sin selección, usa todos los límites visibles del nivel. «Usar todos» limpia la selección de límites. |
+| `EXTEND` / `EXTENDER` | Elige límites de la misma forma y pulsa cerca del extremo que prolongarás. Busca el límite más próximo en esa dirección. |
+| `OFFSET 0.20` / `DESFASE` | Selecciona una línea, muro recto o círculo; marca el lado de la copia. La distancia también se puede cambiar en el cuadro de la herramienta o escribiendo un número. |
+| `ROTATE` / `GIRAR` | Selecciona objetos, indica centro por clic o `x,y`, y escribe grados, por ejemplo `90`. Un segundo punto indica la dirección del giro desde el eje X. |
+| `MIRROR` / `ESPEJO` | Selecciona objetos y marca dos puntos del eje. Crea una copia reflejada con aberturas asociadas y conserva los originales. |
+| `SCALE` / `ESCALAR` | Selecciona objetos, indica base y escribe un factor positivo, por ejemplo `1.5`. |
+
+El ajuste a referencias incluye intersecciones línea/línea y línea/círculo y pies perpendiculares desde un punto base; se consideran también los ejes de muros. `F3` alterna referencias y `F8` alterna orto. Los puntos escritos conservan sus coordenadas exactas.
+
+**Alcance de estas herramientas:**
+
+- Recortar y extender modifican líneas y muros rectos. Los límites pueden ser líneas, ejes de muros o círculos finitos del mismo nivel. No se prolongan los límites implícitamente. No recortan círculos ni crean arcos.
+- Al dividir o extender un muro, las aberturas mantienen su posición física y se reasignan al fragmento correcto. Se rechaza un corte que atraviese o elimine una abertura; el usuario debe moverla o borrarla primero.
+- El desfase de un muro crea otro muro sin copiar puertas o ventanas. No resuelve uniones entre muros.
+- Giro, espejo y escala incluyen las aberturas dependientes. No transforman una abertura aislada de su muro. Las capas bloqueadas protegen también los elementos dependientes.
+- Escala afecta la planta, espesores, radios, anchos de aberturas, tamaño de texto y separación de cotas. Conserva alturas, antepechos y elevaciones.
+- Los espacios siguen siendo rectángulos alineados con los ejes: solo permiten giros de múltiplos de 90° y espejos compatibles. Se rechazan otras transformaciones sin modificar el proyecto.
+- Textos y rótulos se mantienen horizontales y legibles al girar o reflejar; cambia su posición, no su orientación tipográfica.
+
+### Límites generales
+
+- DXF es exportación de geometría básica, no un intercambio CAD completo: cotas descompuestas, textos ASCII, contornos de muro sin recorte de vanos. Una unidad equivale a un metro. Abrir con unidades metros en el CAD de destino.
+- Las cantidades son estimaciones geométricas: no descuentan solapamientos de habitaciones ni uniones de muros. No son presupuestos ni cálculos estructurales.
+- El área corresponde a rectángulos dibujados manualmente; no detecta recintos cerrados.
+- Losas mostradas en 3D proceden de los espacios rectangulares y no son objetos de losa editables.
+- No hay DWG, importación DXF, IFC, escaleras, cubiertas, fachadas/cortes automáticos, MEP, restricciones paramétricas ni cálculo estructural.
+- No hay colaboración en tiempo real. Borrar los datos del navegador elimina el guardado local; exporta copias.
+- La vista 3D requiere WebGL. El trabajo detallado se recomienda en escritorio.
+
+## Desarrollo y validación
+
+Node.js 22.12 o posterior. `npm ci`, `npm run dev`, `npm test`, `npm run check`, `npm run build`.
+
+Las pruebas comprueban integridad del modelo, aberturas, volumen neto, eliminación de dependencias, proyección de puntos y ajuste ortogonal. El renderizador WebGL es JavaScript; el modelo y el editor usan TypeScript estricto.
+
+## Despliegue en Hostinger + MySQL
+
+Consulta [HOSTINGER.md](HOSTINGER.md) para configurar Node.js 24, importar `server/schema.sql`, agregar variables y publicar desde GitHub.
+
+Esta copia de GitHub ya incluye las dependencias del servidor en `package.json`, un lockfile propio, comprobación TypeScript de servidor y frontend, y una compilación unificada: `npm ci --include=dev`, `npm run build`, `npm start`. El resultado está en `dist/public` y `dist/server`. No se necesita sustituir package.json. Para activar las cuentas en el frontend, configura `VITE_API_ENABLED=true` antes de compilar.
+
+No se ha desplegado esta copia en Hostinger ni conectado a tu base de datos. La publicación de ChatGPT Sites continúa siendo independiente y usa guardado local.
+
+## Siguientes hitos
+
+1. Motor 2D ampliado: matrices, selección por ventana, polilíneas con segmentos curvos, referencias a tangencias/intersecciones de círculos y edición avanzada de bloques.
+2. Arquitectura: muros compuestos, espacios poligonales, losas, escaleras, cubiertas y bibliotecas paramétricas.
+3. Documentación: cortes y fachadas derivados, láminas múltiples, bloques dinámicos, tablas y referencias externas.
+4. Interoperabilidad: evaluar SDK CAD licenciado, corpus DWG/DXF/IFC y pruebas de round-trip sin pérdida.
+5. Instalaciones MEP y coordinación por especialidad.
+
+La referencia de alcance acordada es Architecture y MEP 2027. Cada ampliación debe documentarse y probarse con proyectos reales antes de declararse equivalente.
+
+## Ampliación v0.4: detalles, uniones y presentación
+
+- **PLINE / POLILINEA:** objeto único de segmentos rectos; Enter guarda abierto, CLOSE cierra y Esc descarta el trazo pendiente. Hasta 256 vértices, editables en Propiedades. Los contornos cerrados no se pueden cruzar a sí mismos.
+- **ARC / ARCO:** tres puntos (inicio, intermedio, final), con sentido horario o antihorario. Se conserva como arco real en DXF.
+- **FILLET / EMPALME:** radio configurable y dos líneas rectas elegidas por el lado que se conserva. Ajusta ambas y crea un arco tangente. No empalma muros, círculos ni polilíneas directamente; se pueden descomponer estas últimas primero.
+- **HATCH / SOMBREADO:** líneas, cruzado o sólido; toma un espacio o una polilínea cerrada, o un contorno dibujado manualmente. Separación y ángulo editables. Contorno independiente, sin islas ni huecos interiores y sin asociatividad al elemento de origen.
+- **BLOCK / BLOQUE, INSERT / INSERTAR, EXPLODE / DESCOMPONER:** biblioteca por proyecto de símbolos 2D, punto base, inserción repetida, escala, giro y reflexión. Se guardan definiciones y referencias en el JSON. Admiten líneas, círculos, arcos, polilíneas, sombreados y textos; no incluyen muros, vanos, espacios, cotas, bloques anidados, atributos ni parámetros dinámicos.
+- En SVG y PDF se conserva la apariencia 2D. En DXF R12 los bloques se descomponen en geometría; los patrones se convierten en trazos recortados y los sólidos se triangulan. El formato nativo es el respaldo editable completo.
+
+### Unión de muros
+
+**WALLJOIN ON/OFF** o **Unir encuentros de muros** activa una unión reversible de contornos, predeterminada al abrir proyectos. Resuelve solapamientos y encuentros en L, T y cruz. Los ejes deben tocarse o los espesores solaparse; no cierra separaciones a distancia. Las esquinas con extremos coincidentes usan encuentros a inglete limitados para evitar picos excesivos. Cada muro y sus aberturas siguen siendo objetos editables independientes.
+
+La planta y el DXF unifican contornos por capa visible y nivel; el modelo 3D construye la unión por nivel y tramos de altura, conservando los vanos. El resumen de cantidades sigue siendo una estimación por elemento: todavía no usa esta unión para descontar todos los solapamientos del presupuesto. No es un motor BIM de materiales compuestos ni una comprobación estructural.
+
+### Render, escalas y coordenadas
+
+**RENDER** abre la vista WebGL con materiales y sombras. Permite cambiar iluminación y color de muros y descargar la cámara actual como PNG de 1280, 1920 o 3840 píxeles de ancho, conservando la proporción del visor. No es un motor fotorrealista con trazado de rayos. Los símbolos de dibujo 2D no se convierten automáticamente en sólidos. Requiere WebGL y memoria gráfica suficiente.
+
+**COORDS / COORDENADAS** muestra una entrada de puntos absolutos X,Y, relativos ΔX,ΔY o polares distancia/ángulo. Relativos y polares requieren un punto inicial. También funciona la barra de comandos: 0,0; @5,0; @5<90.
+
+El modelo se dibuja en metros a tamaño real. **SCALE** modifica geometría. **PLOTSCALE 1:100** configura exclusivamente SVG e impresión/PDF; admite 1:25, 1:50, 1:75, 1:100, 1:150, 1:200 y 1:500. El zoom de pantalla es independiente, y la barra gráfica se adapta a él. Imprimir al 100 %, sin ajustar a página, con el papel seleccionado.
+
+### Verificación y límites
+
+Pruebas automatizadas de geometría, arcos, contornos, empalmes, bloques, exportación, unión de muros y conservación de vanos. La revisión visual y la descarga PNG en un navegador real no pudieron ejecutarse mientras el acceso automatizado al navegador estuviera indisponible. No se ha conectado MySQL ni cambiado el dominio Hostinger.
+
+## v0.5 — Primera ampliación de construcción y presupuesto
+
+Botón **Construcción**: columnas, vigas, losas y zapatas rectangulares editables por nombre, nivel, posición, dimensiones y giro. Se representan en planta y 3D, participan en el encuadre y se conservan en JSON. SVG/PDF y DXF incluyen sus huellas 2D. No son elementos dimensionados por cálculo estructural y no tienen armados, aberturas, uniones ni materiales compuestos.
+
+**Presupuesto opcional**: partidas configurables en MXN, base tomada del modelo o manual, consumo por unidad base, desperdicio, precio de material y mano de obra por unidad neta. Sólo calcula al pulsar el botón; los cambios posteriores invalidan el reporte y bloquean la exportación CSV hasta recalcular. Configuración guardada en el proyecto; resultados se recalculan al volver a abrir el panel. Sin impuestos ni indirectos automáticos. Los proyectos anteriores permanecen compatibles.
+
+Áreas: unión de habitaciones rectangulares por nivel. Volumen de muros: unión por tramos de altura, descontando aberturas y solapamientos. Caras de muro: dos caras netas por tramo, aproximadas, sin corregir encuentros. Elementos rectangulares: suma bruta, sin descontar intersecciones. Todos los niveles/capas, incluso ocultos. El resumen lateral antiguo mantiene sus métricas por elemento.
+
+### Alcance pendiente del listado solicitado
+
+La ampliación no completa toda la hoja de ruta: siguen pendientes edición 2D avanzada y restricciones, muros compuestos/curvos, catálogo paramétrico, escaleras/rampas/cubiertas, espacios poligonales y detección de recintos, cotas asociativas, láminas múltiples, cortes/fachadas derivados, importación DXF y DWG/IFC, bloques dinámicos, estados de capas, referencias externas y fases, instalaciones MEP y detección de interferencias, terreno, colaboración y análisis estructural validado.
+
+## v0.6 — Edición dinámica y visualización del tiempo
+
+**G / GRIPS / EDITAR** o Modificar → Editar con mouse. Selecciona un objeto y arrastra un control azul para cambiar su posición/punto, o un control ámbar verticalmente para aumentar/reducir una medida. Las etiquetas al pasar el mouse indican la propiedad. Paso general 0.01 m, Shift 0.001 m; el grosor de trazo cambia a velocidad reducida, con paso 0.001 m. Giro: 30° por metro de desplazamiento vertical; escala adimensional. La vista previa no se guarda hasta soltar. Esc, pérdida/cancelación de captura o cambio de herramienta descartan el arrastre; una edición confirmada ocupa un único paso de deshacer.
+
+- Muros: extremos, espesor y altura. Puertas/ventanas: posición a lo largo del anfitrión, ancho, altura y antepecho. Se rechazan salidas del muro, solapamientos, dimensiones inválidas y cambios en capas bloqueadas o sus dependencias.
+- Líneas, círculos, arcos y polilíneas: puntos/radio/ángulos y grosor de trazo. Espacios: esquinas; textos: posición y tamaño; bloques: posición, escala y giro; sombreados: vértices y separación; cotas: extremos y separación.
+- Columnas, vigas, losas y zapatas: posición, ancho, fondo, altura, elevación y giro. Selección y modificación con G; edición numérica/eliminación en Construcción.
+- El grosor de trazo usa metros del modelo, se conserva en JSON, SVG e impresión. DXF R12 sigue exportando geometría sin grosores de impresión; no equivale a CTB/STB.
+
+**Render → Paso del día**: deslizador 0–24 h, reproducción y pausa; dirección, color e intensidad de luz y cielo. **Años transcurridos**: 0–50 años, reproducción, pausa y comparación con el estado recién construido. Texturas procedurales deterministas, cambio de rugosidad y color de materiales; entorno para reflejos y vidrio físico. Controles ocultables y PNG de la cámara actual. Ajustes de presentación temporales durante esa vista; no modifican la geometría ni se guardan en el archivo.
+
+El sol es una trayectoria ilustrativa, sin ubicación, calendario ni efemérides. El envejecimiento es artístico y no calcula durabilidad, cargas ni seguridad. No es fotorrealismo profesional ni trazado de rayos.
+
+Validación v0.6: 69 pruebas automatizadas aprobadas y compilación correcta. En navegador se comprobó G, selección, arrastre de espesor de muro (0.18 → 0.40 m) y deshacer (0.18 m). El navegador de pruebas no dispone de WebGL: se verificó el mensaje de fallback, pero quedan pendientes la revisión visual de materiales/animación y la descarga PNG en un equipo con aceleración gráfica. El resto de la hoja de ruta de v0.5 sigue pendiente; esta entrega no representa equivalencia con AutoCAD.
