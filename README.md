@@ -1,4 +1,4 @@
-# autoRM · Trazo Studio
+# Trazo Studio
 
 Editor arquitectónico web, primera entrega funcional. **No es AutoCAD ni ofrece equivalencia completa con AutoCAD Architecture/MEP.**
 
@@ -64,13 +64,20 @@ Node.js 22.12 o posterior. `npm ci`, `npm run dev`, `npm test`, `npm run check`,
 
 Las pruebas comprueban integridad del modelo, aberturas, volumen neto, eliminación de dependencias, proyección de puntos y ajuste ortogonal. El renderizador WebGL es JavaScript; el modelo y el editor usan TypeScript estricto.
 
-## Despliegue en Hostinger + MySQL
+## Preparación para Hostinger Business + MySQL
 
-Consulta [HOSTINGER.md](HOSTINGER.md) para configurar Node.js 24, importar `server/schema.sql`, agregar variables y publicar desde GitHub.
+Destino solicitado: `betaulountasociados.com`. **No se ha desplegado ni modificado el dominio.**
 
-Esta copia de GitHub ya incluye las dependencias del servidor en `package.json`, un lockfile propio, comprobación TypeScript de servidor y frontend, y una compilación unificada: `npm ci --include=dev`, `npm run build`, `npm start`. El resultado está en `dist/public` y `dist/server`. No se necesita sustituir package.json. Para activar las cuentas en el frontend, configura `VITE_API_ENABLED=true` antes de compilar.
+El directorio `server/` contiene una implementación inicial Express/MySQL de cuentas, sesiones y versiones. No está conectado ni validado contra una base de datos real. Antes de producción requiere pruebas de integración y revisión operativa.
 
-No se ha desplegado esta copia en Hostinger ni conectado a tu base de datos. La publicación de ChatGPT Sites continúa siendo independiente y usa guardado local.
+1. Usar `package.hostinger.json` como `package.json` en una copia destinada a Hostinger, e instalar sus dependencias generando su propio lockfile.
+2. Crear una nueva aplicación Node.js en el sitio correcto; comprobar primero cualquier contenido existente.
+3. Configurar `DB_HOST=127.0.0.1`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` o `DATABASE_URL` como secretos del servidor.
+4. Configurar `NODE_ENV=production`, `APP_ORIGIN=https://betaulountasociados.com`, `VITE_API_ENABLED=true` (antes del build) y `ALLOW_REGISTRATION` según la política de acceso. Nunca publicar contraseñas en variables `VITE_*`.
+5. Ejecutar `npm run db:migrate`; build `npm run build`; arranque `npm start`, entrada `dist-server/index.js`.
+6. Verificar creación de cuenta, aislamiento entre propietarios, sesión, guardado, conflictos de revisión, restauración, backups y HTTPS antes de usar planos reales.
+
+La API usa consultas parametrizadas, contraseñas derivadas con scrypt, sesiones HttpOnly con token hash, control de origen para escrituras, validación compartida del documento y revisiones optimistas en transacciones. Deben verificarse límites de proxy/rate-limit de Hostinger, retención de versiones, mantenimiento de sesiones y recuperación de cuentas antes de abrir el registro público.
 
 ## Siguientes hitos
 
@@ -153,3 +160,11 @@ El LAYOUT es una primera implementación: faltan cotas asociativas de papel, caj
 - **Cortes / fachadas**: vista esquemática automática del modelo actual, con elección de eje y coordenada de corte, niveles, muros y vanos proyectados; descarga SVG. La fachada proyecta todos los muros del eje. No hay eliminación completa de líneas ocultas, composición de materiales, losas/techos o cotas de proyecto ejecutivo.
 
 Validación: 72 pruebas automatizadas y compilación web y Hostinger. Es una ampliación funcional para anteproyecto; los planos para obra requieren revisión profesional.
+
+## v0.9 — Documentación de hojas
+
+- Cada LAYOUT puede activar un cajetín editable con proyecto, cliente, responsable, revisión y fecha. Se imprime y exporta como parte del SVG de la hoja.
+- Cuadro de puertas y ventanas del nivel de la primera ventana: agrupa por tipo, ancho, alto y antepecho; cuenta las instancias del modelo y se actualiza con él. Su cabecera se arrastra en modo Seleccionar. Se muestran hasta 25 filas por hoja; no es un inventario de todos los niveles.
+- Herramienta Cota en papel: dos clics crean una cota con líneas auxiliares y medida. Si ambos puntos están en la ventana activa, muestra metros según su escala; fuera, milímetros de la hoja. Se guarda en el proyecto, sale en SVG/impresión y se elimina con clic derecho.
+
+Las cotas de papel miden puntos de la hoja y no se adhieren a extremos del modelo. El cajetín y el cuadro son componentes de documentación básica; siguen pendientes estilos de impresión, tablas configurables, anotación asociativa avanzada, DWG/IFC y desarrollo de proyecto ejecutivo.
