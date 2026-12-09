@@ -6,7 +6,7 @@ export function grips(p:Project,id:string,scale=45):Grip[]{
  const e=p.entities.find(e=>e.id===id),c=p.components?.find(c=>c.id===id),gap=32/scale,out:Grip[]=[];
  const pt=(key:string,label:string,point:Point)=>out.push({key,label,point});
  const val=(key:string,label:string,value:number,point:Point)=>out.push({key,label,value,point});
- if(!e){if(c){pt('position','Posición',{x:c.x,y:c.y});for(const [i,key] of (['width','depth','height','z','angle'] as const).entries())val(key,({width:'Ancho',depth:'Fondo',height:'Altura',z:'Elevación',angle:'Giro'})[key],c[key],{x:c.x+(i-2)*gap,y:c.y+gap*2});}return out;}
+ if(!e){if(c){pt('position','Posición',{x:c.x,y:c.y});for(const [i,key] of (['width','depth','height','z','angle'] as const).entries())val(key,({width:'Ancho',depth:'Fondo',height:'Altura',z:'Elevación',angle:'Giro'})[key],c[key],{x:c.x+(i-2)*gap,y:c.y+gap*2});if(c.kind==='stair')val('steps','Peldaños',c.steps??16,{x:c.x+3*gap,y:c.y+gap*2});if(c.kind==='ramp'||c.kind==='roof')val('thickness','Espesor vertical',c.thickness??.15,{x:c.x+3*gap,y:c.y+gap*2});}return out;}
  if(p.layers.find(l=>l.id===e.layerId)?.locked)return [];
  const b=bounds([e],p.blocks),center={x:(b.minX+b.maxX)/2,y:(b.minY+b.maxY)/2};let scalarIndex=0;
  const scalar=(key:string,label:string,value:number)=>val(key,label,value,{x:center.x+(scalarIndex++-1)*gap,y:b.maxY+gap});
@@ -28,7 +28,7 @@ export function dragGrip(p:Project,id:string,key:string,start:Point,end:Point,pr
  const dx=end.x-start.x,dy=end.y-start.y,step=precise?.001:.01,round=(v:number)=>Math.round(v/step)*step,move=(a:Point)=>({x:round(a.x+dx),y:round(a.y+dy)});
  if(dx===0&&dy===0)return p;
  let next:Project;
- if(component){const c={...component};if(key==='position'){c.x=round(c.x+dx);c.y=round(c.y+dy);}else Object.assign(c,{[key]:key==='angle'?degrees(g.value!+dy*30):round(g.value!+dy)});next={...p,components:p.components?.map(e=>e.id===id?c:e)};}
+ if(component){const c={...component};if(key==='position'){c.x=round(c.x+dx);c.y=round(c.y+dy);}else Object.assign(c,{[key]:key==='angle'?degrees(g.value!+dy*30):key==='steps'?Math.round(g.value!+dy*5):round(g.value!+dy)});next={...p,components:p.components?.map(e=>e.id===id?c:e)};}
  else {const e=structuredClone(original!);
  if(g.value!==undefined){const value=key==='angle'?degrees(g.value+dy*30):key==='strokeWidth'?Math.round((g.value+dy*.05)*1000)/1000:round(g.value+dy);Object.assign(e,{[key]:value});}
  else if((key==='a'||key==='b')&&'a'in e)e[key]=move(e[key]);

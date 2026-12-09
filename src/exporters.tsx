@@ -1,3 +1,4 @@
+import {componentPlanLines} from '../shared/componentGeometry';
 import {footprint} from '../shared/construction';
 import {wallFootprints,unionPolygons} from '../shared/wallJoin';
 import {expandEntities} from '../shared/drawing';
@@ -12,7 +13,7 @@ export const safeName=(s:string)=>s.replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ
 export function svgDrawing(p:Project,levelId:string,scale=100){const es=p.entities.filter(e=>e.levelId===levelId&&p.layers.find(l=>l.id===e.layerId)?.visible),b=bounds(es,p.blocks,(p.components||[]).filter(c=>c.levelId===levelId));const margin=2,minX=b.minX-margin,maxY=b.maxY+margin,w=b.maxX-b.minX+margin*2,h=b.maxY-b.minY+margin*2;return renderToStaticMarkup(<svg xmlns="http://www.w3.org/2000/svg" width={`${w*1000/scale}mm`} height={`${h*1000/scale}mm`} viewBox={`${minX} ${-maxY} ${w} ${h}`}><g transform="scale(1 -1)"><PlanEntities project={p} levelId={levelId} print/></g></svg>);}
 const escapeHtml=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 export function printDrawing(p:Project,levelId:string,scale:number,paper:'A4'|'A3'){
- const svg=svgDrawing(p,levelId,scale),b=bounds(p.entities.filter(e=>e.levelId===levelId),p.blocks),w=(b.maxX-b.minX+4)*1000/scale,h=(b.maxY-b.minY+4)*1000/scale;
+ const svg=svgDrawing(p,levelId,scale),b=bounds(p.entities.filter(e=>e.levelId===levelId),p.blocks,(p.components||[]).filter(c=>c.levelId===levelId)),w=(b.maxX-b.minX+4)*1000/scale,h=(b.maxY-b.minY+4)*1000/scale;
  const pw=paper==='A3'?420:297,ph=paper==='A3'?297:210;
  if(w>pw-20||h>ph-45)throw new Error('El plano no cabe en la hoja a esa escala. Usa una escala menor (p. ej. 1:200) o papel A3.');
  const win=window.open('','_blank');if(!win)throw new Error('Permite las ventanas emergentes para imprimir.');
@@ -23,7 +24,7 @@ export function toDxf(p:Project,levelId:string){const out:string[]=[];const pair
  pair(0,'SECTION');pair(2,'HEADER');pair(9,'$ACADVER');pair(1,'AC1009');pair(0,'ENDSEC');pair(0,'SECTION');pair(2,'TABLES');pair(0,'TABLE');pair(2,'LAYER');pair(70,p.layers.length);for(const l of p.layers){pair(0,'LAYER');pair(2,l.id);pair(70,0);pair(62,7);pair(6,'CONTINUOUS');}pair(0,'ENDTAB');pair(0,'ENDSEC');pair(0,'SECTION');pair(2,'ENTITIES');
  const walls=new Map(p.entities.filter((e):e is Wall=>e.type==='wall').map(w=>[w.id,w]));
  if(p.joinWalls){for(const layer of p.layers.filter(l=>l.visible)){const ws=p.entities.filter((e):e is Wall=>e.type==='wall'&&e.levelId===levelId&&e.layerId===layer.id);for(const [a,b] of unionPolygons(wallFootprints(ws)).edges)line(a,b,layer.id);}}
- for(const c of (p.components||[]).filter(c=>c.levelId===levelId)){const ps=footprint(c);ps.forEach((a,i)=>line(a,ps[(i+1)%4],'drawing'));label({x:c.x,y:c.y},c.name,.16,'drawing');}
+ for(const c of (p.components||[]).filter(c=>c.levelId===levelId)){const ps=footprint(c);ps.forEach((a,i)=>line(a,ps[(i+1)%4],'drawing'));componentPlanLines(c).forEach(([a,b])=>line(a,b,'drawing'));label({x:c.x,y:c.y},c.name,.16,'drawing');}
  for(const e of expandEntities(p.entities.filter(e=>e.levelId===levelId&&p.layers.find(l=>l.id===e.layerId)?.visible),p.blocks)){const layer=e.layerId;
   if(e.type==='wall'){if(p.joinWalls)continue;const ps=wallPolygon(e);ps.forEach((v,i)=>line(v,ps[(i+1)%4],layer));}
   else if(e.type==='line')line(e.a,e.b,layer);

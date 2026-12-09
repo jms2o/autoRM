@@ -54,7 +54,7 @@ El ajuste a referencias incluye intersecciones línea/línea y línea/círculo y
 - Las cantidades son estimaciones geométricas: no descuentan solapamientos de habitaciones ni uniones de muros. No son presupuestos ni cálculos estructurales.
 - El área corresponde a rectángulos dibujados manualmente; no detecta recintos cerrados.
 - Losas mostradas en 3D proceden de los espacios rectangulares y no son objetos de losa editables.
-- No hay DWG, importación DXF, IFC, escaleras, cubiertas, fachadas/cortes automáticos, MEP, restricciones paramétricas ni cálculo estructural.
+- No hay DWG, IFC, MEP, restricciones paramétricas generales ni cálculo estructural. La importación DXF, los objetos de arquitectura y las vistas verticales tienen el alcance descrito en las entregas posteriores.
 - No hay colaboración en tiempo real. Borrar los datos del navegador elimina el guardado local; exporta copias.
 - La vista 3D requiere WebGL. El trabajo detallado se recomienda en escritorio.
 
@@ -82,7 +82,7 @@ La API usa consultas parametrizadas, contraseñas derivadas con scrypt, sesiones
 ## Siguientes hitos
 
 1. Motor 2D ampliado: matrices, selección por ventana, polilíneas con segmentos curvos, referencias a tangencias/intersecciones de círculos y edición avanzada de bloques.
-2. Arquitectura: muros compuestos, espacios poligonales, losas, escaleras, cubiertas y bibliotecas paramétricas.
+2. Arquitectura: muros compuestos, espacios poligonales, losas poligonales, escaleras de varios tramos, cubiertas complejas y bibliotecas paramétricas.
 3. Documentación: cortes y fachadas derivados, láminas múltiples, bloques dinámicos, tablas y referencias externas.
 4. Interoperabilidad: evaluar SDK CAD licenciado, corpus DWG/DXF/IFC y pruebas de round-trip sin pérdida.
 5. Instalaciones MEP y coordinación por especialidad.
@@ -168,3 +168,44 @@ Validación: 72 pruebas automatizadas y compilación web y Hostinger. Es una amp
 - Herramienta Cota en papel: dos clics crean una cota con líneas auxiliares y medida. Si ambos puntos están en la ventana activa, muestra metros según su escala; fuera, milímetros de la hoja. Se guarda en el proyecto, sale en SVG/impresión y se elimina con clic derecho.
 
 Las cotas de papel miden puntos de la hoja y no se adhieren a extremos del modelo. El cajetín y el cuadro son componentes de documentación básica; siguen pendientes estilos de impresión, tablas configurables, anotación asociativa avanzada, DWG/IFC y desarrollo de proyecto ejecutivo.
+
+
+## v0.10 — Objetos paramétricos y cotas de LAYOUT vinculadas
+
+Continúa v0.9 sin cambiar `schemaVersion: 1`, las entidades existentes, el cajetín ni el cuadro de vanos. Los campos nuevos son opcionales; los proyectos anteriores siguen abriéndose. Se conserva el guardado local, historial y JSON editable; la API MySQL usa la misma validación compartida. La persistencia contra MySQL real requiere comprobación en el servidor de destino.
+
+### Construcción
+
+En **Construcción → Elementos** se pueden añadir y editar:
+
+- **Escalera recta maciza**: ancho, desarrollo horizontal (Fondo), desnivel total (Altura), número entero de peldaños, nivel, centro X/Y, elevación relativa y giro. Huella = desarrollo / peldaños; contrahuella = desnivel / peldaños. La planta muestra peldaños y flecha de subida; el sólido 3D tiene peldaños reales y base horizontal. No incluye descansos, huecos, barandales, zancas ni varios tramos.
+- **Rampa recta**: ancho, desarrollo horizontal, desnivel y espesor vertical de placa. La planta muestra la dirección de subida y el 3D la placa inclinada; el espacio bajo ella queda vacío. La interfaz informa pendiente y superficie inclinada.
+- **Cubierta rectangular** de una o dos aguas: ancho, desarrollo, subida desde alero, espesor vertical y forma. En dos aguas la cumbrera central es paralela al ancho; ambos faldones tienen igual desarrollo y pendiente. La planta muestra cumbrera y dirección de subida. No incluye aleros adicionales, limahoyas, canalones, perforaciones, tejas ni encuentros automáticos con muros.
+
+En los tres objetos, giro 0° sube en +Y; giro 90° sube hacia −X. X/Y son el centro de la huella. Elevación relativa es la cota inferior de arranque respecto del nivel; en rampas y cubiertas la cara superior del arranque está un espesor vertical más arriba. El espesor se mide verticalmente, no normal al faldón. Modificar el nivel o su elevación mueve el sólido en 3D. **G** permite desplazar y cambiar medidas, giro, peldaños o espesor; la edición numérica completa está en Construcción. Las operaciones confirmadas pasan por deshacer/rehacer.
+
+Se conservan en JSON y aparecen en SVG, LAYOUT/impresión y DXF como contorno, peldaños/cumbrera y flechas 2D. DXF no transmite sólidos 3D ni parámetros; el respaldo editable es `.trazo.json`. Se incluyen en el encuadre, incluso en hojas con sólo elementos constructivos. Las vistas de corte/fachada esquemáticas existentes siguen mostrando muros y vanos; aún no incorporan estos sólidos.
+
+**Cantidades y presupuesto**: el volumen total de elementos suma los sólidos reales. Escalera: `ancho × desarrollo × desnivel × (n+1)/(2n)`. Rampa/cubierta: `ancho × desarrollo × espesor vertical`. Hay bases independientes de volumen de escaleras, rampas y cubiertas y de superficie inclinada de rampas/cubiertas. Una agua/rampa: `ancho × hypot(desarrollo, desnivel)`; dos aguas: `ancho × hypot(desarrollo, 2 × desnivel)`. No se cuentan como superficie de espacios/piso ni se descuentan intersecciones con otros objetos. Los valores existentes de columnas, vigas, losas y zapatas conservan su fórmula.
+
+Se validan números finitos, dimensiones, niveles, IDs y huellas rotadas dentro de ±100000 m. Peldaños: 2–256, huella mínima 0.05 m y contrahuella entre 0.01 y 1 m; espesor vertical 0.02–5 m. El proyecto admite hasta 10000 tramos constructivos acumulados para limitar la carga geométrica. Estos son límites del editor: **no comprueban reglamentos, accesibilidad, evacuación, drenaje ni seguridad estructural**.
+
+### Cotas de hoja
+
+Activa **Cota** y elige **Tipo de cota**:
+
+- **Vinculada al modelo**: marca dos puntos dentro de la ventana activa. A menos de 2.5 mm de papel de un punto reconocido, el marcador ámbar vincula un extremo/centro/vértice del objeto; en otra posición, el marcador azul crea un punto fijo en coordenadas del modelo. Admite extremos y medios de líneas/muros, esquinas de espacios, vértices de polilíneas/sombreados, centros y puntos característicos de círculos/arcos, inserciones de textos/bloques, centros/extremos de vanos y esquinas/centro de elementos constructivos. No desciende a la geometría interior de los bloques.
+- Los extremos asociados siguen la geometría del objeto; los puntos fijos siguen siendo coordenadas del modelo. La proyección se recalcula al cambiar escala, centro, posición o tamaño de ventana. La medida representa la distancia real en metros y no cambia sólo por cambiar la escala.
+- **Papel independiente (mm)** mantiene los dos puntos de hoja sin vínculo. **Papel a escala (v0.9)** conserva exactamente la opción anterior: puntos fijos de hoja cuya etiqueta se convierte a metros con la escala de la ventana. Las cotas existentes no se convierten automáticamente.
+
+Selecciona una cota para editar su separación en mm, eliminarla o convertirla a papel independiente. El clic derecho también elimina anotaciones. SVG/PDF incluyen los extremos y textos recalculados. Cada vínculo pertenece a una ventana concreta, incluso cuando hay varias ventanas del mismo nivel. Al quitar una ventana secundaria se eliminan sus cotas vinculadas y se reajustan los índices de las demás; Deshacer recupera la operación completa.
+
+Si se borra un objeto, cambia de nivel o desaparece un vértice referido, se conserva el respaldo de puntos de creación y se muestra **REF. PERDIDA**, sin presentar una medida como válida. Cambiar la ventana a otro nivel también puede producir ese aviso. Recrea la cota o conviértela en papel. Los vértices se identifican por índice: insertar/reordenar vértices puede cambiar el punto seguido. Si dos puntos pasan a coincidir, se indica **PUNTOS COINCIDENTES**. No hay cotas angulares, cadenas, estilos de cota, asociación topológica persistente ni edición de objetos desde LAYOUT.
+
+### Validación y publicación
+
+Pruebas de compatibilidad JSON, entradas y referencias, volumen de malla triangulada frente a cantidades, orientación/elevación, superficies inclinadas, exportaciones, encuadre y grips. Pruebas de cotas ante cambios de geometría, escala, ventana, pérdida de referencias y puntos coincidentes; se preservan cotas de papel y v0.9. Resultado de esta entrega: `npm run build:hostinger` correcto y **86 pruebas aprobadas** en `npm test`. Revisión local con Edge/Playwright: creación y edición de los tres objetos, reapertura del guardado, planta, WebGL (incluidas ambas cubiertas), cotas que siguen esquinas y escala, SVG con la medida actual, cajetín/tabla conservados y referencia eliminada/restaurada con Deshacer; sin errores JavaScript de página. La comprobación 3D usó WebGL por software y no mide rendimiento en una GPU real.
+
+Cada compilación emite `version.json` con versión, commit cuando Git está disponible y hash del código `src/` + `shared/`. Permite contrastar el contenido desplegado entre Hostinger y Sites; un push o una respuesta HTTP 200 no demuestra por sí solo que el commit esté en producción. Sites sigue siendo una publicación estática con almacenamiento local, independiente del servidor Express/MySQL de Hostinger.
+
+Trazo Studio sigue siendo una herramienta de anteproyecto. **No emite cálculos estructurales certificados ni planos ejecutivos certificados.** Para acercarse a AutoCAD Architecture faltan un motor de sólidos y edición CAD más amplio, muros compuestos, recintos/losas poligonales, escaleras y cubiertas complejas, cortes/fachadas completos, documentación y estilos profesionales, referencias externas, intercambio DWG/IFC fiable, coordinación MEP y colaboración.

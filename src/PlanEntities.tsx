@@ -1,4 +1,5 @@
-import {footprint,labels} from '../shared/construction';
+import {componentPlanLines} from '../shared/componentGeometry';
+import {footprint} from '../shared/construction';
 import type {Entity,Project,Point,Wall} from '../shared/model';
 import {distance,lerp,openingPose,wallPolygon} from '../shared/geometry';
 import {arcPath} from '../shared/shapeMath';
@@ -13,7 +14,7 @@ export function PlanEntities({project,levelId,selected,onSelect,onComponentSelec
  const joined=useMemo(()=>project.joinWalls?project.layers.filter(l=>l.visible).map(layer=>{const ws=project.entities.filter((e):e is Wall=>e.type==='wall'&&e.levelId===levelId&&e.layerId===layer.id);const polygons=wallFootprints(ws);return {first:ws[0]?.id,polygons,edges:unionPolygons(polygons).edges,color:layer.color};}):[],[project,levelId]);
  const bg=print?'#ffffff':'#111b29';
  const text=(at:Point,label:string,size=.19,color=print?'#283747':'#b1c0d0')=><text x={0} y={0} transform={`translate(${at.x} ${at.y}) scale(1 -1)`} textAnchor="middle" dominantBaseline="middle" fill={color} fontSize={size} fontFamily="Arial, sans-serif" letterSpacing={size*.03}>{label}</text>;
- return <g opacity={ghost?.15:1}>{(project.components||[]).filter(c=>c.levelId===levelId).map(c=><g key={c.id} data-component={c.id} onPointerDown={event=>{if(onComponentSelect){event.stopPropagation();onComponentSelect(c.id,event);}}}><polygon points={pts(footprint(c))} fill={print?'#ddd':'#467c9a'} fillOpacity={.3} stroke={selected?.includes(c.id)?'#efb965':print?'#222':'#74c8eb'} strokeWidth={.025}/>{text({x:c.x,y:c.y},c.name,.16)}</g>)}{[...es].sort((a,b)=>(a.type==='hatch'?-2:a.type==='room'?-1:a.type==='wall'?0:1)-(b.type==='hatch'?-2:b.type==='room'?-1:b.type==='wall'?0:1)).map(e=>{
+ return <g opacity={ghost?.15:1}>{(project.components||[]).filter(c=>c.levelId===levelId).map(c=><g key={c.id} data-component={c.id} onPointerDown={event=>{if(onComponentSelect){event.stopPropagation();onComponentSelect(c.id,event);}}}><polygon points={pts(footprint(c))} fill={print?'#ddd':'#467c9a'} fillOpacity={.3} stroke={selected?.includes(c.id)?'#efb965':print?'#222':'#74c8eb'} strokeWidth={.025}/>{componentPlanLines(c).map(([a,b],i)=><line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={print?'#222':'#74c8eb'} strokeWidth={.02} pointerEvents="none"/>)}{text({x:c.x,y:c.y},c.name,.16)}</g>)}{[...es].sort((a,b)=>(a.type==='hatch'?-2:a.type==='room'?-1:a.type==='wall'?0:1)-(b.type==='hatch'?-2:b.type==='room'?-1:b.type==='wall'?0:1)).map(e=>{
   const active=selected?.includes(e.id),layer=project.layers.find(l=>l.id===e.layerId),color=active?'#efb965':print?'#24384b':layer?.color||'#c6d3e1';
   const strokeWidth='strokeWidth'in e&&typeof e.strokeWidth==='number'?e.strokeWidth:.025;
   let shape:React.ReactNode;

@@ -27,11 +27,12 @@ export const entitySchema=z.discriminatedUnion('type',[
  z.object({...base,type:z.enum(['door','window']),wallId:id,t:z.number().min(0).max(1),width:z.number().min(.2).max(10),height:z.number().min(.2).max(10),sill:z.number().min(0).max(10),flip:z.boolean()})
 ]);
 export const blockSchema=z.object({id,name:z.string().trim().min(1).max(80),entities:z.array(primitiveSchema).min(1).max(200)});
+const modelAnchorSchema=z.object({point:pointSchema,objectId:id.optional(),pointIndex:z.number().int().min(0).max(256).optional()}).refine(a=>(a.objectId===undefined)===(a.pointIndex===undefined),'Referencia de punto incompleta.');
 const paperMarkSchema=z.discriminatedUnion('type',[
  z.object({id,type:z.literal('line'),x:coord,y:coord,x2:coord,y2:coord}),
  z.object({id,type:z.literal('rect'),x:coord,y:coord,x2:coord,y2:coord}),
  z.object({id,type:z.literal('text'),x:coord,y:coord,text:z.string().min(1).max(500),size:z.number().min(1).max(30)}),
- z.object({id,type:z.literal('dimension'),x:coord,y:coord,x2:coord,y2:coord,offset:z.number().min(-50).max(50),viewportIndex:z.number().int().min(0).max(7).optional()})
+ z.object({id,type:z.literal('dimension'),x:coord,y:coord,x2:coord,y2:coord,offset:z.number().min(-50).max(50),viewportIndex:z.number().int().min(0).max(7).optional(),modelPoints:z.object({a:modelAnchorSchema,b:modelAnchorSchema}).optional()})
 ]);
 const viewportSchema=z.object({x:z.number().min(0).max(420),y:z.number().min(0).max(297),w:z.number().min(10).max(420),h:z.number().min(10).max(297),scale:z.number().min(1).max(5000),centerX:coord,centerY:coord,levelId:id});
 export const sheetSchema=z.object({id,name:z.string().min(1).max(80),paper:z.enum(['A3','A4']),viewport:viewportSchema,extraViewports:z.array(viewportSchema).max(7).optional(),marks:z.array(paperMarkSchema).max(2000),titleBlock:z.object({enabled:z.boolean(),projectName:z.string().max(120),client:z.string().max(120),author:z.string().max(120),revision:z.string().max(40),date:z.string().max(40)}).optional(),openingSchedule:z.object({enabled:z.boolean(),x:z.number().min(0).max(420),y:z.number().min(0).max(297)}).optional()});
@@ -44,6 +45,9 @@ export const projectSchema=z.object({
  entities:z.array(entitySchema).max(20000),blocks:z.array(blockSchema).max(100).default([]),joinWalls:z.boolean().default(true)
 }).superRefine((p,ctx)=>{
  const fail=(message:string)=>ctx.addIssue({code:'custom',message});
+ if((p.components||[]).reduce((n,c)=>n+(c.kind==='stair'?(c.steps??16):1),0)>10000)fail('El proyecto supera el límite de detalle constructivo (10000 tramos).');
+ if(new Set([...p.entities,...(p.components||[])].map(e=>e.id)).size!==p.entities.length+(p.components||[]).length)fail('Identificadores de objetos duplicados.');
+ for(const sheet of p.sheets||[])for(const m of sheet.marks)if(m.type==='dimension'&&m.modelPoints&&(m.viewportIndex===undefined||m.viewportIndex>=(1+(sheet.extraViewports?.length||0))))fail('Cota vinculada sin ventana válida.');
  for(const c of p.components||[])if(!p.levels.some(l=>l.id===c.levelId))fail('Elemento constructivo sin nivel.');
  for(const group of [p.components||[],p.costRows||[]])if(new Set(group.map(e=>e.id)).size!==group.length)fail('Identificadores duplicados.');
  for(const sheet of p.sheets||[]){const w=sheet.paper==='A3'?420:297,h=sheet.paper==='A3'?297:210;for(const v of [sheet.viewport,...(sheet.extraViewports||[])]){if(v.x+v.w>w+.001||v.y+v.h>h+.001)fail('Ventana fuera del papel.');if(!p.levels.some(l=>l.id===v.levelId))fail('Ventana con nivel inexistente.');}if(sheet.openingSchedule?.enabled&&(sheet.openingSchedule.x+115>w||sheet.openingSchedule.y+15>h))fail('Tabla fuera del papel.');if(new Set(sheet.marks.map(m=>m.id)).size!==sheet.marks.length)fail('Anotaciones de papel duplicadas.');}
