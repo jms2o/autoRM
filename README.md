@@ -241,3 +241,46 @@ JSON/MySQL conserva nivel, capa, nombre, elevación, espesor y todos los anillos
 - Validación de entrega: `npm run build:hostinger` correcto y **95 pruebas aprobadas** en `npm test`. El servidor compilado arranca y sirve la aplicación y `/api/health`. Pruebas de validez, concavidad y orientación, triangulación sin relleno de huecos, volumen y cierre de malla, cantidades/uniones/precios, copia/giro/espejo/escala, grips y bloqueo de capas, JSON, DXF/SVG, encuadre LAYOUT y cotas en huecos. Revisión local Edge/Playwright de creación numérica y con mouse, edición, errores, deshacer, guardado/reapertura, WebGL y LAYOUT/SVG sin errores JavaScript. WebGL se probó por software, sin evaluación de rendimiento de GPU.
 
 **Hostinger se mantiene en `https://stately-beige-shark-17.hostingersite.com/`. No conectar `betaulountasociados.com` ni cambiar DNS para esta entrega.** Tras subir el commit, contrastar `/version.json` (versión, commit y hash) y `/api/health`. Las cantidades y vistas son de anteproyecto y no constituyen cálculo estructural certificado ni planos ejecutivos certificados.
+
+
+## v0.12 — Cortes y fachadas derivados del modelo
+
+Amplía la vista esquemática existente con definiciones de vista guardadas (`views`) y referencias desde ventanas LAYOUT (`viewId`). Ambos campos son opcionales y se mantiene `schemaVersion: 1`: los proyectos v0.11 y anteriores siguen abriéndose sin convertir sus entidades ni sus hojas. El antiguo adaptador de perfiles X/Y sigue disponible para compatibilidad; la interfaz nueva usa la geometría derivada completa descrita aquí.
+
+### Línea y definición de vista
+
+**Arquitectura → Dibujar → Línea de corte** (`SECTIONLINE`, `CUTLINE`, `LINEACORTE`) permite marcar A y B por clics o coordenadas en planta. La línea se guarda con flechas de dirección y nombre. En **Cortes / fachadas**, **Nueva vista** propone una línea sobre el modelo; **Colocar línea nueva en planta** permite dibujarla desde cero. Las definiciones no cuentan como elementos constructivos ni alteran las cantidades.
+
+Selecciona una vista guardada para editar nombre, tipo **Corte/Fachada**, coordenadas A/B, **Dirección de vista** (izquierda o derecha de A hacia B), **Profundidad de vista**, escala, niveles incluidos, cotas de nivel, etiquetas y marca en planta. **Editar línea en planta** cierra el panel y muestra controles azules en los extremos; arrastrarlos cambia posición y orientación. G también muestra esos controles. La vista previa del arrastre sólo se confirma al soltar; Esc/cancelación descarta y Deshacer recupera la definición anterior. Para trasladar exactamente toda la línea, modifica ambas coordenadas A/B; para redefinirla con dos puntos, usa la herramienta de línea desde el panel.
+
+A y B delimitan un ancho finito. La coordenada horizontal de la vista aumenta desde A hacia B; invertir los extremos invierte ese eje. Las flechas señalan el semiplano observado y la profundidad limita la distancia desde la línea a lo largo de esa dirección. No hay una cámara en perspectiva ni selección automática de la fachada exterior: coloca la línea fuera del edificio para una fachada exterior y selecciona el lado que lo contiene.
+
+### Representación geométrica
+
+El corte intersecta un plano vertical con los sólidos del modelo; la proyección se limita por ancho, dirección y profundidad. Se representan niveles, muros rectos, puertas y ventanas, losas rectangulares, espacios/pisos visuales, losas y espacios poligonales con huecos, escaleras, rampas, cubiertas de una/dos aguas y los demás componentes rectangulares. Se aplican elevaciones de nivel, elevaciones relativas, giros, pendientes y alturas actuales. Los vanos mantienen sus vacíos en los muros, y las losas dejan vacíos donde el plano atraviesa sus huecos.
+
+- **Material cortado:** relleno oscuro y trazo fuerte. Sólo se considera cortado un sólido atravesado por el plano; los contactos tangentes sin sección de área se muestran como proyección.
+- **Material proyectado:** silueta por objeto, relleno tenue y trazo fino; puertas y ventanas, contornos sin relleno. En **Fachada** no se generan rellenos de corte.
+- **Cotas de nivel:** líneas de referencia y elevaciones absolutas con signo, tomadas de los niveles seleccionados. Las etiquetas básicas muestran el nombre/tipo del objeto y el título de vista con su escala. Se limita la rotulación a 100 objetos por vista y no se evita automáticamente que las etiquetas se solapen.
+
+La geometría se recalcula desde el modelo actual; no es una copia congelada. Cambios de muros/vanos, contornos/huecos, componentes, niveles, visibilidad de capas o definición de vista actualizan la vista y todas sus ventanas LAYOUT. El encuadre de cada ventana se conserva; usa **Centrar plano** o recorre la ventana si la geometría sale de su marco.
+
+**No hay eliminación de líneas ocultas.** Se combinan las siluetas de las partes de cada objeto, pero no se resuelve la oclusión entre objetos: los elementos que estén detrás de otros pueden seguir visibles o superponerse. No se calculan encuentros constructivos, capas de materiales, armados, carpinterías detalladas, uniones estructurales ni documentación ejecutiva completa. Los pisos visuales de espacios siguen siendo una representación de 0.12 m, no una nueva losa presupuestada. Las líneas/círculos/textos/símbolos de dibujo 2D no se convierten en objetos verticales.
+
+### LAYOUT, SVG y PDF
+
+En el panel de vista, **Destino LAYOUT** permite elegir **Nueva hoja** o una hoja existente y **Insertar en LAYOUT**. En una hoja existente añade una ventana secundaria; se mantienen las ventanas y anotaciones anteriores. También puede elegirse una vista guardada en **Contenido** de cualquier ventana. Cada ventana conserva escala, tamaño, posición y centro propios; cambiar su escala no cambia la geometría ni la escala predeterminada de la vista guardada. Puede haber varias ventanas de una misma vista con escalas distintas y combinarse con plantas.
+
+**Descargar SVG** exporta la vista a su escala predeterminada con dimensiones físicas en mm. **Imprimir vista / PDF** usa el navegador; para papel A3/A4 y encuadre explícitos, usa la exportación SVG o **Imprimir / PDF** de LAYOUT. Imprime al 100 %, sin ajustar a página. La vista previa de pantalla se ajusta al panel y no es una regla física de impresión.
+
+Las cotas de nivel y etiquetas salen en SVG/PDF. Las cotas de papel independientes y a escala siguen disponibles para completar la documentación. Las cotas asociativas a vértices del modelo se conservan para ventanas de planta; no se permite asignarlas silenciosamente a una vista vertical. Al cambiar una ventana vinculada a una vista vertical, sus antiguas referencias de planta se muestran como perdidas. Para eliminar una definición usada en LAYOUT, primero cambia el contenido o quita las ventanas que la usan; la interfaz y el esquema impiden referencias colgantes.
+
+### Persistencia, validación y pruebas
+
+Definiciones, filtros de nivel y vínculos de hoja se guardan en `.trazo.json`, autoguardado, historial y el documento MySQL existente. No se requieren tablas ni migración SQL nuevas. Se mantienen autorización por propietario y revisiones optimistas de la API. La disponibilidad de `/api/health` no sustituye una prueba de guardar/restaurar con una cuenta real.
+
+Máximo 50 vistas por proyecto; longitud de línea entre 0.01 y 10000 m, profundidad de 0.01–10000 m y denominador de escala de 1–5000. Se validan coordenadas finitas, IDs únicos, niveles existentes y referencias de ventanas. Se mantienen los límites del modelo y de ocho ventanas por hoja.
+
+Pruebas de compatibilidad JSON y referencias, recorte por ancho/dirección/profundidad, varios niveles, muros con puertas/ventanas, huecos y concavidad, escaleras y pendientes de rampas/cubiertas, giro conjunto de modelo y línea, cambios posteriores del modelo y cotas de nivel. Se comprueban escalas físicas SVG, independencia de ventanas, edición inmutable y separación entre cortado/proyectado. Revisión local en Edge/Playwright: colocación de línea, arrastre y Deshacer, edición numérica de dirección/profundidad, LAYOUT, actualización de una losa tras insertarla, SVG/PDF y reapertura JSON, sin errores JavaScript.
+
+Validación de entrega: `npm run build:hostinger` correcto y **104 pruebas aprobadas** en `npm test`. Se conserva **https://stately-beige-shark-17.hostingersite.com/** y se contrastan `/version.json` (versión, commit y hash) y `/api/health` tras el push. No conectar ni modificar `betaulountasociados.com` o sus DNS. Las vistas siguen siendo de anteproyecto y no constituyen cálculo estructural ni planos ejecutivos certificados.

@@ -38,9 +38,11 @@ const paperMarkSchema=z.discriminatedUnion('type',[
  z.object({id,type:z.literal('text'),x:coord,y:coord,text:z.string().min(1).max(500),size:z.number().min(1).max(30)}),
  z.object({id,type:z.literal('dimension'),x:coord,y:coord,x2:coord,y2:coord,offset:z.number().min(-50).max(50),viewportIndex:z.number().int().min(0).max(7).optional(),modelPoints:z.object({a:modelAnchorSchema,b:modelAnchorSchema}).optional()})
 ]);
-const viewportSchema=z.object({x:z.number().min(0).max(420),y:z.number().min(0).max(297),w:z.number().min(10).max(420),h:z.number().min(10).max(297),scale:z.number().min(1).max(5000),centerX:coord,centerY:coord,levelId:id});
+export const derivedViewSchema=z.object({id,name:z.string().trim().min(1).max(80),a:pointSchema,b:pointSchema,kind:z.enum(['section','elevation']),direction:z.enum(['left','right']),depth:z.number().finite().min(.01).max(10000),scale:z.number().finite().min(1).max(5000),showLabels:z.boolean(),showLevels:z.boolean(),showMarker:z.boolean(),levelIds:z.array(id).min(1).max(100).optional()});
+const viewportSchema=z.object({x:z.number().min(0).max(420),y:z.number().min(0).max(297),w:z.number().min(10).max(420),h:z.number().min(10).max(297),scale:z.number().min(1).max(5000),centerX:coord,centerY:coord,levelId:id,viewId:id.optional()});
 export const sheetSchema=z.object({id,name:z.string().min(1).max(80),paper:z.enum(['A3','A4']),viewport:viewportSchema,extraViewports:z.array(viewportSchema).max(7).optional(),marks:z.array(paperMarkSchema).max(2000),titleBlock:z.object({enabled:z.boolean(),projectName:z.string().max(120),client:z.string().max(120),author:z.string().max(120),revision:z.string().max(40),date:z.string().max(40)}).optional(),openingSchedule:z.object({enabled:z.boolean(),x:z.number().min(0).max(420),y:z.number().min(0).max(297)}).optional()});
 export const projectSchema=z.object({
+ views:z.array(derivedViewSchema).max(50).optional(),
  components:z.array(componentSchema).max(2000).optional(),costRows:z.array(costRowSchema).max(500).optional(),
  sheets:z.array(sheetSchema).max(30).optional(),
  schemaVersion:z.literal(1), id, name:z.string().trim().min(1).max(120), units:z.literal('m'),
@@ -49,6 +51,9 @@ export const projectSchema=z.object({
  entities:z.array(entitySchema).max(20000),blocks:z.array(blockSchema).max(100).default([]),joinWalls:z.boolean().default(true)
 }).superRefine((p,ctx)=>{
  const fail=(message:string)=>ctx.addIssue({code:'custom',message});
+ if(new Set((p.views||[]).map(v=>v.id)).size!==(p.views||[]).length)fail('Identificadores de vistas duplicados.');
+ for(const v of p.views||[]){const len=Math.hypot(v.b.x-v.a.x,v.b.y-v.a.y);if(len<.01||len>10000)fail('La línea de vista debe medir entre 0.01 y 10000 m.');if(v.levelIds?.some(id=>!p.levels.some(l=>l.id===id)))fail('Vista con nivel inexistente.');}
+ for(const s of p.sheets||[])for(const v of [s.viewport,...(s.extraViewports||[])])if(v.viewId&&!p.views?.some(d=>d.id===v.viewId))fail('Ventana con vista inexistente. Quita su vínculo antes de borrar la vista.');
  if((p.components||[]).reduce((n,c)=>n+(c.kind==='stair'?(c.steps??16):1),0)>10000)fail('El proyecto supera el límite de detalle constructivo (10000 tramos).');
  if(new Set([...p.entities,...(p.components||[])].map(e=>e.id)).size!==p.entities.length+(p.components||[]).length)fail('Identificadores de objetos duplicados.');
  for(const sheet of p.sheets||[])for(const m of sheet.marks)if(m.type==='dimension'&&m.modelPoints&&(m.viewportIndex===undefined||m.viewportIndex>=(1+(sheet.extraViewports?.length||0))))fail('Cota vinculada sin ventana válida.');
@@ -104,6 +109,7 @@ export type Primitive=z.infer<typeof primitiveSchema>;
 export type BlockDefinition=z.infer<typeof blockSchema>;
 export type Project=z.infer<typeof projectSchema>;
 export type Sheet=z.infer<typeof sheetSchema>;
+export type DerivedView=z.infer<typeof derivedViewSchema>;
 export type Wall=Extract<Entity,{type:'wall'}>;
 export type Opening=Extract<Entity,{wallId:string}>;
 export type Level=Project['levels'][number];

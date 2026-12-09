@@ -38,7 +38,7 @@ export function pickModelAnchor(paper:Point,v:Sheet['viewport'],anchors:ModelAnc
 export function resolvePaperDimension(mark:PaperDimension,sheet:Sheet,project?:Project,index?:AnchorIndex){
  const v=mark.viewportIndex===undefined?undefined:sheetViewports(sheet)[mark.viewportIndex];
  if(!mark.modelPoints){const length=Math.hypot(mark.x2-mark.x,mark.y2-mark.y);return {...mark,label:v?`${(length*v.scale/1000).toFixed(2)} m`:`${length.toFixed(1)} mm`,broken:false};}
- let broken=!v||!project;
+ let broken=!v||!project||!!v.viewId;
  const anchors=index??(project?modelAnchorIndex(project):new Map());
  const resolve=(a:ModelAnchor)=>{if(a.invalidated){broken=true;return a.point;}if(!a.objectId)return a.point;const object=anchors.get(a.objectId),live=object?.levelId===v?.levelId?(a.ringIndex===undefined?object?.points[a.pointIndex!]:object?.rings?.[a.ringIndex]?.[a.pointIndex!]):undefined;if(!live)broken=true;return live??a.point;};
  const a=resolve(mark.modelPoints.a),b=resolve(mark.modelPoints.b),pa=v?modelToPaper(a,v):{x:mark.x,y:mark.y},pb=v?modelToPaper(b,v):{x:mark.x2,y:mark.y2},length=distance(a,b);

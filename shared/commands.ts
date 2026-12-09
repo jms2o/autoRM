@@ -1,8 +1,9 @@
 import type {Point} from './model';
-export type DrawingTool='polygonRoom'|'polygonSlab'|'hole'|'grips'|'select'|'pan'|'wall'|'door'|'window'|'room'|'line'|'circle'|'dimension'|'text'|'move'|'copy'|'trim'|'extend'|'offset'|'rotate'|'mirror'|'scale'|'polyline'|'arc'|'hatch'|'fillet'|'insert';
+export type DrawingTool='sectionLine'|'polygonRoom'|'polygonSlab'|'hole'|'grips'|'select'|'pan'|'wall'|'door'|'window'|'room'|'line'|'circle'|'dimension'|'text'|'move'|'copy'|'trim'|'extend'|'offset'|'rotate'|'mirror'|'scale'|'polyline'|'arc'|'hatch'|'fillet'|'insert';
 export type Action='erase'|'undo'|'redo'|'zoom'|'save'|'open'|'new'|'export'|'help'|'grid'|'ortho'|'polar'|'snap'|'focus'|'panels'|'view2d'|'view3d'|'all'|'finish'|'close'|'block'|'insert'|'explode'|'walljoin'|'render'|'coords'|'plotscale';
 export interface CommandDefinition{name:string;aliases:string[];label:string;description:string;tool?:DrawingTool;action?:Action;usage?:string;}
 export const commandCatalog:CommandDefinition[]=[
+ {name:'SECTIONLINE',aliases:['CUTLINE','LINEACORTE'],label:'Línea de corte',description:'Marca A y B en planta para guardar un corte. Edita extremos con mouse, dirección y profundidad en Cortes / fachadas.',tool:'sectionLine'},
  {name:'ROOMPOLY',aliases:['RP','ESPACIOPOL'],label:'Espacio poligonal',description:'Marca vértices o escribe X,Y; termina con Enter. Contorno cerrado, editable con G y Propiedades.',tool:'polygonRoom'},
  {name:'SLABPOLY',aliases:['SP','LOSAPOL'],label:'Losa poligonal',description:'Dibuja una losa horizontal con vértices. Enter cierra; edita espesor y elevación en Propiedades.',tool:'polygonSlab'},
  {name:'HOLE',aliases:['HUECO'],label:'Hueco',description:'Selecciona un espacio o losa poligonal; marca el hueco interior y termina con Enter. Debe quedar dentro sin contactos.',tool:'hole'},
