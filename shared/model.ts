@@ -1,0 +1,87 @@
+import { z } from 'zod';
+import {componentSchema,costRowSchema} from './construction';
+import {validPolygon,hatchStrokes} from './shapeMath';
+import {expandBlock} from './drawing';
+
+const coord=z.number().finite().min(-100000).max(100000);
+export const pointSchema=z.object({x:coord,y:coord});
+const id=z.string().min(1).max(80);
+const base={id,levelId:id,layerId:id};
+const stroke={strokeWidth:z.number().min(.001).max(2).optional()};
+const segment={a:pointSchema,b:pointSchema};
+const primitiveSchemas=[
+ z.object({...base,...stroke,type:z.literal('line'),...segment}),
+ z.object({...base,...stroke,type:z.literal('circle'),center:pointSchema,radius:z.number().positive().max(10000)}),
+ z.object({...base,...stroke,type:z.literal('arc'),center:pointSchema,radius:z.number().min(.001).max(10000),startAngle:z.number().finite().min(-360).max(360),sweep:z.number().finite().min(-359.9999).max(359.9999).refine(n=>Math.abs(n)>=.001,'El arco necesita un ángulo distinto de cero.')}),
+ z.object({...base,...stroke,type:z.literal('polyline'),points:z.array(pointSchema).min(2).max(256),closed:z.boolean()}),
+ z.object({...base,type:z.literal('hatch'),points:z.array(pointSchema).min(3).max(256),pattern:z.enum(['diagonal','cross','solid']),spacing:z.number().min(.02).max(20),angle:z.number().finite().min(-360).max(360)}),
+ z.object({...base,type:z.literal('text'),at:pointSchema,text:z.string().min(1).max(500),size:z.number().min(.05).max(10)})
+] as const;
+export const primitiveSchema=z.discriminatedUnion('type',primitiveSchemas);
+export const entitySchema=z.discriminatedUnion('type',[
+ ...primitiveSchemas,
+ z.object({...base,type:z.literal('wall'),...segment,thickness:z.number().min(.05).max(2),height:z.number().min(.1).max(30)}),
+ z.object({...base,type:z.literal('dimension'),...segment,offset:z.number().min(-100).max(100)}),
+ z.object({...base,type:z.literal('room'),...segment,name:z.string().min(1).max(120)}),
+ z.object({...base,type:z.literal('block'),blockId:id,at:pointSchema,angle:z.number().finite().min(-360).max(360),scale:z.number().min(.001).max(1000),mirror:z.boolean()}),
+ z.object({...base,type:z.enum(['door','window']),wallId:id,t:z.number().min(0).max(1),width:z.number().min(.2).max(10),height:z.number().min(.2).max(10),sill:z.number().min(0).max(10),flip:z.boolean()})
+]);
+export const blockSchema=z.object({id,name:z.string().trim().min(1).max(80),entities:z.array(primitiveSchema).min(1).max(200)});
+export const projectSchema=z.object({
+ components:z.array(componentSchema).max(2000).optional(),costRows:z.array(costRowSchema).max(500).optional(),
+ schemaVersion:z.literal(1), id, name:z.string().trim().min(1).max(120), units:z.literal('m'),
+ levels:z.array(z.object({id,name:z.string().min(1).max(60),elevation:z.number().min(-100).max(1000),height:z.number().min(.5).max(30)})).min(1).max(100),
+ layers:z.array(z.object({id,name:z.string().min(1).max(60),color:z.string().regex(/^#[0-9a-fA-F]{6}$/),visible:z.boolean(),locked:z.boolean()})).min(1).max(100),
+ entities:z.array(entitySchema).max(20000),blocks:z.array(blockSchema).max(100).default([]),joinWalls:z.boolean().default(true)
+}).superRefine((p,ctx)=>{
+ const fail=(message:string)=>ctx.addIssue({code:'custom',message});
+ for(const c of p.components||[])if(!p.levels.some(l=>l.id===c.levelId))fail('Elemento constructivo sin nivel.');
+ for(const group of [p.components||[],p.costRows||[]])if(new Set(group.map(e=>e.id)).size!==group.length)fail('Identificadores duplicados.');
+ for(const group of [p.entities,p.layers,p.levels,p.blocks]) if(new Set(group.map(e=>e.id)).size!==group.length) fail('Identificadores duplicados.');
+ if(new Set(p.blocks.map(b=>b.name.toLocaleLowerCase())).size!==p.blocks.length)fail('Nombres de bloques duplicados.');
+ let vertices=0,strokes=0,expanded=0;
+ const checkShape=(e:z.infer<typeof entitySchema>)=>{
+  if(e.type==='line'&&Math.hypot(e.b.x-e.a.x,e.b.y-e.a.y)<.001)fail('Línea sin longitud.');
+  if(e.type==='polyline'||e.type==='hatch'){
+   vertices+=e.points.length;
+   if(e.points.slice(1).some((pt,i)=>Math.hypot(pt.x-e.points[i].x,pt.y-e.points[i].y)<.001))fail('Hay vértices consecutivos repetidos.');
+   if((e.type==='hatch'||e.closed)&&!validPolygon(e.points))fail('El contorno debe tener superficie y no cruzarse ni tocarse a sí mismo.');
+   if(e.type==='hatch'&&e.pattern!=='solid')try{strokes+=hatchStrokes(e.points,e.spacing,e.angle,e.pattern==='cross').length;}catch(error){fail((error as Error).message);}
+  }
+ };
+ for(const b of p.blocks){if(new Set(b.entities.map(e=>e.id)).size!==b.entities.length)fail('Identificadores repetidos dentro del bloque.');b.entities.forEach(checkShape);}
+ const walls=new Map(p.entities.filter(e=>e.type==='wall').map(w=>[w.id,w]));
+ for(const e of p.entities){
+  checkShape(e);expanded+=e.type==='block'?(p.blocks.find(b=>b.id===e.blockId)?.entities.length||0):1;
+  if(e.type==='block'){
+   const definition=p.blocks.find(b=>b.id===e.blockId);if(!definition)fail('Referencia a un bloque inexistente.');
+   else for(const primitive of expandBlock(e,definition)){
+    if(!primitiveSchema.safeParse({...primitive,id:'expanded'}).success)fail('La escala o posición del bloque deja su geometría fuera de los límites permitidos.');
+    if('points'in primitive)vertices+=primitive.points.length;
+   }
+  }
+  if(!p.levels.some(l=>l.id===e.levelId)||!p.layers.some(l=>l.id===e.layerId))fail('Nivel o capa inexistente.');
+  if('a' in e&&Math.hypot(e.b.x-e.a.x,e.b.y-e.a.y)<.001)fail('Segmento sin longitud.');
+  if(e.type==='room'&&(Math.abs(e.b.x-e.a.x)<.01||Math.abs(e.b.y-e.a.y)<.01))fail('Habitación sin superficie.');
+  if(e.type==='door'||e.type==='window'){
+   const w=walls.get(e.wallId);
+   if(!w||w.levelId!==e.levelId){fail('Abertura sin muro del mismo nivel.');continue;}
+   const length=Math.hypot(w.b.x-w.a.x,w.b.y-w.a.y), c=e.t*length;
+   if(c-e.width/2<-.0001||c+e.width/2>length+.0001)fail('La abertura sobrepasa el muro.');
+   if(e.sill+e.height>w.height+.0001)fail('La abertura supera la altura del muro.');
+   for(const other of p.entities) if((other.type==='door'||other.type==='window')&&other.wallId===w.id&&other.id<e.id&&Math.abs(other.t-e.t)*length<(other.width+e.width)/2-.0001)fail('Aberturas superpuestas.');
+  }
+ }
+ if(vertices>100000||strokes>100000||expanded>40000)fail('El proyecto supera el límite de geometría detallada. Divide el dibujo o simplifica los sombreados.');
+});
+export type Point=z.infer<typeof pointSchema>;
+export type Entity=z.infer<typeof entitySchema>;
+export type Primitive=z.infer<typeof primitiveSchema>;
+export type BlockDefinition=z.infer<typeof blockSchema>;
+export type Project=z.infer<typeof projectSchema>;
+export type Wall=Extract<Entity,{type:'wall'}>;
+export type Opening=Extract<Entity,{wallId:string}>;
+export type Level=Project['levels'][number];
+export const uid=()=>globalThis.crypto.randomUUID();
+export function newProject():Project{return {schemaVersion:1,id:uid(),name:'Proyecto sin título',units:'m',levels:[{id:'ground',name:'Planta baja',elevation:0,height:2.8}],layers:[{id:'walls',name:'Muros',color:'#d7e1eb',visible:true,locked:false},{id:'openings',name:'Puertas y ventanas',color:'#69c5d8',visible:true,locked:false},{id:'rooms',name:'Espacios',color:'#c3ad85',visible:true,locked:false},{id:'annotations',name:'Cotas y anotaciones',color:'#a5b4c8',visible:true,locked:false},{id:'drawing',name:'Dibujo auxiliar',color:'#b29df3',visible:true,locked:false}],entities:[],blocks:[],joinWalls:true};}
+export const entityNames:Record<Entity['type'],string>={wall:'Muro',door:'Puerta',window:'Ventana',line:'Línea',circle:'Círculo',dimension:'Cota',room:'Espacio',text:'Texto',arc:'Arco',polyline:'Polilínea',hatch:'Sombreado',block:'Bloque'};

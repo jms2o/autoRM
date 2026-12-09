@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {demoProject} from '../shared/demo';
+import {newProject,projectSchema,type Wall,type Entity} from '../shared/model';
+import {projectPoint,snapPoint,wallPieces,quantities,removeEntities,translateEntity} from '../shared/geometry';
+const wall:Wall={id:'wall',type:'wall',levelId:'ground',layerId:'walls',a:{x:0,y:0},b:{x:10,y:0},thickness:.2,height:3};
+const door:Entity={id:'door',type:'door',wallId:'wall',levelId:'ground',layerId:'openings',t:.5,width:1,height:2,sill:0,flip:false};
+test('el ejemplo contiene un proyecto arquitectónico válido',()=>assert.ok(projectSchema.safeParse(demoProject()).success));
+test('la proyección sobre un muro inclinado encuentra el punto correcto',()=>{const p=projectPoint({x:2,y:0},{x:0,y:0},{x:4,y:4});assert.deepEqual(p.point,{x:1,y:1});assert.equal(p.t,.25);});
+test('la abertura se descuenta del volumen y conserva el dintel',()=>{const pieces=wallPieces(wall,[wall,door]);assert.equal(pieces.length,3);const p=newProject();p.entities=[wall,door];assert.ok(Math.abs(quantities(p).volume-5.6)<1e-8);assert.ok(pieces.some(p=>p.bottom===2&&p.top===3&&p.end-p.start===1));});
+test('no permite aberturas fuera del muro ni superpuestas',()=>{const p=newProject();p.entities=[wall,{...door,t:.99}];assert.equal(projectSchema.safeParse(p).success,false);p.entities=[wall,door,{...door,id:'door2',t:.52}];assert.equal(projectSchema.safeParse(p).success,false);});
+test('eliminar un muro elimina sus puertas y ventanas',()=>{const p=newProject();p.entities=[wall,door];assert.equal(removeEntities(p,['wall']).entities.length,0);});
+test('mover el muro conserva la posición relativa de su abertura',()=>{const moved=translateEntity(wall,3,4) as Wall;assert.deepEqual(moved.a,{x:3,y:4});assert.deepEqual(moved.b,{x:13,y:4});assert.equal(door.t,.5);});
+test('el ajuste ortogonal conserva el eje aunque la rejilla esté activa',()=>{const p=snapPoint({x:4.52,y:.4},[],.1,true,{x:.03,y:.07},true);assert.equal(p.point.y,.07);assert.equal(p.point.x,4.5);});
+test('rechaza coordenadas inválidas y referencias a niveles inexistentes',()=>{const p=newProject();p.entities=[{...wall,a:{x:Infinity,y:0}}];assert.equal(projectSchema.safeParse(p).success,false);p.entities=[{...wall,levelId:'missing'}];assert.equal(projectSchema.safeParse(p).success,false);});
