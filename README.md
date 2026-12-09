@@ -53,7 +53,7 @@ El ajuste a referencias incluye intersecciones línea/línea y línea/círculo y
 - DXF es exportación de geometría básica, no un intercambio CAD completo: cotas descompuestas, textos ASCII, contornos de muro sin recorte de vanos. Una unidad equivale a un metro. Abrir con unidades metros en el CAD de destino.
 - Las cantidades son estimaciones geométricas: no descuentan solapamientos de habitaciones ni uniones de muros. No son presupuestos ni cálculos estructurales.
 - El área corresponde a rectángulos dibujados manualmente; no detecta recintos cerrados.
-- Losas mostradas en 3D proceden de los espacios rectangulares y no son objetos de losa editables.
+- Los espacios rectangulares conservan su piso visual implícito. Las losas editables rectangulares y poligonales tienen el alcance descrito en v0.5 y v0.11.
 - No hay DWG, IFC, MEP, restricciones paramétricas generales ni cálculo estructural. La importación DXF, los objetos de arquitectura y las vistas verticales tienen el alcance descrito en las entregas posteriores.
 - No hay colaboración en tiempo real. Borrar los datos del navegador elimina el guardado local; exporta copias.
 - La vista 3D requiere WebGL. El trabajo detallado se recomienda en escritorio.
@@ -209,3 +209,35 @@ Pruebas de compatibilidad JSON, entradas y referencias, volumen de malla triangu
 Cada compilación emite `version.json` con versión, commit cuando Git está disponible y hash del código `src/` + `shared/`. Permite contrastar el contenido desplegado entre Hostinger y Sites; un push o una respuesta HTTP 200 no demuestra por sí solo que el commit esté en producción. Sites sigue siendo una publicación estática con almacenamiento local, independiente del servidor Express/MySQL de Hostinger.
 
 Trazo Studio sigue siendo una herramienta de anteproyecto. **No emite cálculos estructurales certificados ni planos ejecutivos certificados.** Para acercarse a AutoCAD Architecture faltan un motor de sólidos y edición CAD más amplio, muros compuestos, recintos/losas poligonales, escaleras y cubiertas complejas, cortes/fachadas completos, documentación y estilos profesionales, referencias externas, intercambio DWG/IFC fiable, coordinación MEP y colaboración.
+
+
+## v0.11 — Espacios y losas poligonales con huecos
+
+Conserva `schemaVersion: 1` y todos los objetos de v0.10. Añade entidades `polygonRoom` y `polygonSlab`; no convierte ni sustituye espacios rectangulares ni losas rectangulares existentes. Los huecos pertenecen a su objeto y se guardan con sus vértices.
+
+### Crear y editar
+
+- En **Arquitectura → Dibujar**, elige **Espacio poligonal** (`ROOMPOLY`, `RP`, `ESPACIOPOL`) o **Losa poligonal** (`SLABPOLY`, `SP`, `LOSAPOL`). Marca vértices con clics o introduce coordenadas en metros, absolutas `X,Y`, relativas `@dx,dy` o polares. **Enter / Terminar / FINISH / CLOSE** cierra el contorno sin repetir el primer punto; Esc descarta el trazo pendiente. Se admiten exteriores cóncavos y convexos de segmentos rectos.
+- Con un espacio o losa poligonal seleccionado, activa **Hueco** (`HOLE` / `HUECO`), marca sus vértices interiores y termina. Cada hueco debe estar estrictamente dentro del exterior y separado de los otros huecos; no hay islas dentro de huecos ni perforaciones que alcancen el borde.
+- Selecciona el objeto y abre **Propiedades**, o activa **G** manteniendo la selección. Edita nombre, nivel, origen X/Y, elevación y espesor de losa. El origen es el primer vértice y sus campos trasladan exterior y huecos juntos. El editor de vértices ofrece X/Y para cada punto. Los campos de **Contornos completos** admiten `X,Y` por línea (también `;`): puedes añadir/eliminar/mover vértices y añadir/quitar huecos; **Aplicar contornos** confirma todas las coordenadas juntas en una sola operación. Los borradores inválidos muestran el error sin cambiar el proyecto.
+- **G** muestra controles para cada vértice exterior y de los huecos, elevación y espesor. Arrastrar ofrece vista previa; soltar confirma, Esc/cancelación descarta. **Mover, Copiar, Girar, Espejo y Escalar** incluyen los huecos. Giro libre para los polígonos; los espacios rectangulares conservan su restricción de giros de 90°. Escalar afecta la planta y conserva elevación y espesor. Copia de planta incluye estas entidades por nivel.
+- Crear, modificar y eliminar entran en el historial de deshacer/rehacer y el autoguardado local. Las capas controlan visibilidad y bloqueo. Los nuevos espacios usan inicialmente la capa Espacios y las losas la capa Dibujo auxiliar; puede cambiarse en Propiedades.
+
+### Geometría, salidas y cantidades
+
+En planta y SVG se dibuja un camino de relleno par/impar: los huecos quedan vacíos. La visualización 3D triangula la superficie con huecos y genera caras superiores, inferiores y paredes interiores. La losa es horizontal, con base a `elevación del nivel + elevación relativa` y espesor vertical 0.02–5 m. El espacio es una delimitación de área; su piso visual de 0.12 m está debajo de su elevación y **no añade volumen de losa al presupuesto**. No crea muros automáticamente.
+
+Área neta = área del exterior menos áreas de huecos. El resumen lateral suma áreas netas por espacio, conservando su comportamiento de no descontar solapes. En **Presupuesto**, la base de piso usa la unión de espacios rectangulares y poligonales por nivel: no duplica solapes y otro espacio puede cubrir un hueco. Las bases nuevas **Losas: superficie neta** y **Losas: volumen neto** incluyen losas poligonales y losas rectangulares anteriores. Volumen poligonal = área neta × espesor. El volumen total de elementos incluye las losas poligonales una vez. Losas superpuestas o intersecciones con otros elementos no se unen ni descuentan; no hay armados, cargas, materiales compuestos ni dimensionamiento estructural.
+
+SVG, impresión/PDF y todas las ventanas de **LAYOUT** incluyen contornos y huecos. Las cotas vinculadas pueden seguir vértices exteriores y de huecos; su resolución se actualiza con las ediciones y la escala. Al eliminar huecos o cambiar el número de vértices de un contorno, los vínculos afectados se marcan **REF. PERDIDA** para evitar que salten silenciosamente a otro punto. Las referencias siguen siendo por índice: reordenar puntos sin cambiar su cantidad requiere revisar/recrear las cotas. DXF R12 exporta todos los anillos como líneas y sus rótulos/áreas; no transmite sólidos ni semántica de espacio/losa/hueco. Conserva `.trazo.json` como respaldo editable.
+
+JSON/MySQL conserva nivel, capa, nombre, elevación, espesor y todos los anillos. La API existente valida el mismo esquema y guarda el documento completo con revisiones optimistas; no requiere migración SQL nueva. La integración usa las rutas autenticadas existentes. La disponibilidad de MySQL se comprueba con `/api/health`; eso por sí solo no verifica una sesión ni el ciclo completo de guardar/restaurar una cuenta real.
+
+### Validación y límites
+
+- Se rechazan números no finitos, coordenadas fuera de ±100000 m, segmentos menores de 0.001 m, cruces/autocontactos, vértices repetidos, huecos exteriores, tangencias, solapes y huecos anidados. Cada anillo y el área neta deben tener al menos 0.0001 m². El sentido de recorrido de los anillos es independiente.
+- Máximo 256 vértices exteriores, 16 huecos, 128 vértices por hueco y 512 vértices totales por objeto, además de los límites globales del proyecto. La elevación relativa está entre −100 y 1000 m. Son límites geométricos del editor y no límites reglamentarios.
+- No hay bordes curvos, pendientes en losas poligonales, operación booleana automática entre sólidos, detección automática de recintos ni asociación de espacios a muros. Los cortes/fachadas esquemáticos existentes siguen mostrando muros y vanos; todavía no incorporan estas losas.
+- Validación de entrega: `npm run build:hostinger` correcto y **95 pruebas aprobadas** en `npm test`. El servidor compilado arranca y sirve la aplicación y `/api/health`. Pruebas de validez, concavidad y orientación, triangulación sin relleno de huecos, volumen y cierre de malla, cantidades/uniones/precios, copia/giro/espejo/escala, grips y bloqueo de capas, JSON, DXF/SVG, encuadre LAYOUT y cotas en huecos. Revisión local Edge/Playwright de creación numérica y con mouse, edición, errores, deshacer, guardado/reapertura, WebGL y LAYOUT/SVG sin errores JavaScript. WebGL se probó por software, sin evaluación de rendimiento de GPU.
+
+**Hostinger se mantiene en `https://stately-beige-shark-17.hostingersite.com/`. No conectar `betaulountasociados.com` ni cambiar DNS para esta entrega.** Tras subir el commit, contrastar `/version.json` (versión, commit y hash) y `/api/health`. Las cantidades y vistas son de anteproyecto y no constituyen cálculo estructural certificado ni planos ejecutivos certificados.

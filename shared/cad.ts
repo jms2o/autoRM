@@ -1,3 +1,4 @@
+import {mapRegion} from './polygons';
 import {isPrimitive,mapPrimitive} from './drawing';
 import {degrees,onArc} from './shapeMath';
 import {projectSchema,uid,type Entity,type Opening,type Point,type Project} from './model';
@@ -49,6 +50,7 @@ export function transformSelection(p:Project,ids:string[],t:Transform){
  const idMap=new Map(chosen.map(e=>[e.id,mirror?uid():e.id]));
  const changed=chosen.map((e):Entity=>{
   const id=idMap.get(e.id)!;
+  if(e.type==='polygonRoom'||e.type==='polygonSlab')return {...mapRegion(e,p=>transformPoint(p,t)),id};
   if(isPrimitive(e))return {...mapPrimitive(e,p=>transformPoint(p,t),factor,mirror),id};
   if(e.type==='block')return {...e,id,at:transformPoint(e.at,t),angle:degrees(t.kind==='rotate'?e.angle+t.angle:mirror?angle-e.angle:e.angle),scale:e.scale*factor,mirror:mirror?!e.mirror:e.mirror};
   if('wallId'in e)return {...e,id,wallId:idMap.get(e.wallId)!,width:e.width*factor,flip:mirror?!e.flip:e.flip};

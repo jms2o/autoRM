@@ -1,13 +1,14 @@
+import {regionRings} from './polygons';
 import type {Entity,Point,Project,Sheet} from './model';
 import {footprint} from './construction';
 import {arcPoint} from './shapeMath';
 import {distance,lerp,openingPose} from './geometry';
 export type PaperDimension=Extract<Sheet['marks'][number],{type:'dimension'}>;
 export type ModelAnchor=NonNullable<PaperDimension['modelPoints']>['a'];
-export type AnchorIndex=Map<string,{levelId:string;points:Point[]}>;
+export type AnchorIndex=Map<string,{levelId:string;points:Point[];rings?:Point[][]}>;
 export function modelAnchorIndex(project:Project):AnchorIndex{
  const index:AnchorIndex=new Map();
- for(const e of project.entities)if(e.type!=='dimension')index.set(e.id,{levelId:e.levelId,points:entityPoints(e,project)});
+ for(const e of project.entities)if(e.type!=='dimension')index.set(e.id,{levelId:e.levelId,points:entityPoints(e,project),...(e.type==='polygonRoom'||e.type==='polygonSlab'?{rings:regionRings(e)}:{})});
  for(const c of project.components||[])index.set(c.id,{levelId:c.levelId,points:[...footprint(c),{x:c.x,y:c.y}]});
  return index;
 }
@@ -25,7 +26,7 @@ function entityPoints(e:Entity,p:Project):Point[]{
  return [];
 }
 export function modelAnchors(project:Project,levelId:string,visibleOnly=false):ModelAnchor[]{
- const entities=project.entities.filter(e=>e.type!=='dimension'&&e.levelId===levelId&&(!visibleOnly||project.layers.some(l=>l.id===e.layerId&&l.visible))).flatMap(e=>entityPoints(e,project).map((point,pointIndex)=>({point,pointIndex,objectId:e.id})));
+ const entities=project.entities.filter(e=>e.type!=='dimension'&&e.levelId===levelId&&(!visibleOnly||project.layers.some(l=>l.id===e.layerId&&l.visible))).flatMap(e=>e.type==='polygonRoom'||e.type==='polygonSlab'?regionRings(e).flatMap((r,ringIndex)=>r.map((point,pointIndex)=>({point,pointIndex,ringIndex,objectId:e.id}))):entityPoints(e,project).map((point,pointIndex)=>({point,pointIndex,objectId:e.id})));
  const components=(project.components||[]).filter(c=>c.levelId===levelId).flatMap(c=>[...footprint(c),{x:c.x,y:c.y}].map((point,pointIndex)=>({point,pointIndex,objectId:c.id})));
  return [...entities,...components];
 }
@@ -39,7 +40,7 @@ export function resolvePaperDimension(mark:PaperDimension,sheet:Sheet,project?:P
  if(!mark.modelPoints){const length=Math.hypot(mark.x2-mark.x,mark.y2-mark.y);return {...mark,label:v?`${(length*v.scale/1000).toFixed(2)} m`:`${length.toFixed(1)} mm`,broken:false};}
  let broken=!v||!project;
  const anchors=index??(project?modelAnchorIndex(project):new Map());
- const resolve=(a:ModelAnchor)=>{if(!a.objectId)return a.point;const object=anchors.get(a.objectId),live=object?.levelId===v?.levelId?object?.points[a.pointIndex!]:undefined;if(!live)broken=true;return live??a.point;};
+ const resolve=(a:ModelAnchor)=>{if(a.invalidated){broken=true;return a.point;}if(!a.objectId)return a.point;const object=anchors.get(a.objectId),live=object?.levelId===v?.levelId?(a.ringIndex===undefined?object?.points[a.pointIndex!]:object?.rings?.[a.ringIndex]?.[a.pointIndex!]):undefined;if(!live)broken=true;return live??a.point;};
  const a=resolve(mark.modelPoints.a),b=resolve(mark.modelPoints.b),pa=v?modelToPaper(a,v):{x:mark.x,y:mark.y},pb=v?modelToPaper(b,v):{x:mark.x2,y:mark.y2},length=distance(a,b);
  return {...mark,x:pa.x,y:pa.y,x2:pb.x,y2:pb.y,broken,label:broken?'REF. PERDIDA':length<.001?'PUNTOS COINCIDENTES':`${length.toFixed(2)} m`};
 }

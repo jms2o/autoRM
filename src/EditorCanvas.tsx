@@ -1,3 +1,4 @@
+import {createPolygon,addPolygonHole} from '../shared/polygonEditing';
 import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react';
 import type {Entity,Point,Project,Wall} from '../shared/model';
 import {uid} from '../shared/model';
@@ -42,6 +43,10 @@ export const EditorCanvas=forwardRef<CanvasHandle,Props>(function EditorCanvas(p
  function coordinates(e:React.PointerEvent){const free=tool==='room'||tool==='rotate'||tool==='arc'||tool==='circle';const locked=ortho&&!free;const raw=worldPoint(e),snap=cadSnap(raw,references?expandEntities(visible,project.blocks):[],10/view.scale,grid,anchor||undefined,locked);if(anchor&&!locked&&!free&&polar&&snap.kind!=='Referencia'&&distance(anchor,raw)>.001){const angle=Math.atan2(raw.y-anchor.y,raw.x-anchor.x),step=polar*Math.PI/180,nearest=Math.round(angle/step)*step,diff=Math.abs(Math.atan2(Math.sin(angle-nearest),Math.cos(angle-nearest)));if(diff<7*Math.PI/180){const d=distance(anchor,raw);return {point:{x:anchor.x+d*Math.cos(nearest),y:anchor.y+d*Math.sin(nearest)},kind:`Polar ${Math.round(nearest*180/Math.PI)}°`};}}return snap;}
  function commitHatch(points:Point[]){if(project.layers.some(l=>l.id==='drawing'&&(l.locked||!l.visible))){notify('Activa y desbloquea la capa Dibujo auxiliar.');return false;}const e:Entity={id:uid(),type:'hatch',levelId,layerId:'drawing',points,pattern:settings.hatchPattern,spacing:settings.hatchSpacing,angle:settings.hatchAngle};if(commit({...project,entities:[...project.entities,e]})){setSelected([e.id]);resetDraft();notify('Sombreado creado. Su contorno es independiente del original.');return true;}return false;}
  function finishDraft(close=false){
+  if(tool==='polygonRoom'||tool==='polygonSlab'||tool==='hole'){
+   if(draftPoints.length<3){notify('Marca al menos tres vértices.');return;}
+   try{const result=tool==='hole'?addPolygonHole(project,selected[0],draftPoints):createPolygon(project,tool,draftPoints,levelId,settings.label||'Polígono',settings.thickness);if(commit(result.project)){setSelected([result.id]);resetDraft();notify('Contorno guardado. G edita vértices; Propiedades permite edición numérica.');}}catch(e){notify((e as Error).message);}return;
+  }
   if(tool==='hatch'){if(draftPoints.length<3){notify('Marca al menos tres vértices para el sombreado.');return;}commitHatch(draftPoints);return;}
   if(tool==='polyline'){if(draftPoints.length<(close?3:2)){notify(close?'Necesitas al menos tres vértices para cerrar.':'Necesitas al menos dos vértices.');return;}
    if(project.layers.some(l=>l.id==='drawing'&&(l.locked||!l.visible))){notify('Activa y desbloquea la capa Dibujo auxiliar antes de terminar.');return;}
@@ -65,11 +70,12 @@ export const EditorCanvas=forwardRef<CanvasHandle,Props>(function EditorCanvas(p
    if(distance(anchor,p)<.01){notify('El segundo punto debe estar separado de la base.');return;}
    applyTransform(tool==='mirror'?{kind:'mirror',a:anchor,b:p}:{kind:'rotate',base:anchor,angle:Math.atan2(p.y-anchor.y,p.x-anchor.x)*180/Math.PI});return;
   }
-  const layerId=['wall'].includes(tool)?'walls':['door','window'].includes(tool)?'openings':tool==='room'?'rooms':['dimension','text'].includes(tool)?'annotations':'drawing';
+  if(tool==='hole'&&!project.entities.some(e=>e.id===selected[0]&&(e.type==='polygonRoom'||e.type==='polygonSlab'))){notify('Selecciona primero un espacio o una losa poligonal.');return;}
+  const layerId=['wall'].includes(tool)?'walls':['door','window'].includes(tool)?'openings':tool==='room'||tool==='polygonRoom'?'rooms':tool==='hole'?(project.entities.find(e=>e.id===selected[0])?.layerId||'drawing'):['dimension','text'].includes(tool)?'annotations':'drawing';
   if(tool!=='move'&&tool!=='copy'&&project.layers.find(l=>l.id===layerId)?.locked){notify('Desbloquea la capa antes de dibujar.');return;}
   if(tool!=='move'&&tool!=='copy'&&!project.layers.find(l=>l.id===layerId)?.visible){notify('Activa la visibilidad de la capa antes de dibujar.');return;}
   const base={id:uid(),levelId,layerId};let entity:Entity|undefined;
-  if(tool==='polyline'||tool==='hatch'||tool==='arc'){
+  if(tool==='polyline'||tool==='hatch'||tool==='arc'||tool==='polygonRoom'||tool==='polygonSlab'||tool==='hole'){
    if(draftPoints.length&&distance(draftPoints[draftPoints.length-1],p)<.001){notify('El siguiente punto debe ser distinto.');return;}
    if(draftPoints.length>=3&&tool!=='arc'&&distance(draftPoints[0],p)<.001){finishDraft(true);return;}
    if(draftPoints.length>=256){notify('Máximo 256 vértices. Termina el contorno.');return;}
@@ -97,7 +103,7 @@ export const EditorCanvas=forwardRef<CanvasHandle,Props>(function EditorCanvas(p
   if(entity&&commit({...project,entities:[...project.entities,entity]})){setSelected([entity.id]);setAnchor(tool==='wall'||tool==='line'?p:null);notify(tool==='wall'||tool==='line'?'Continúa el trazado. Esc para finalizar.':'Elemento creado.');return true;}
  }
  useImperativeHandle(ref,()=>({fit,zoom:(f)=>zoom(f),cancel:(clearSelection=true)=>{resetDraft();if(clearSelection)setSelected([]);},hasAnchor:()=>!!anchor||!!offsetTarget||!!filletFirst,finish:(close=false)=>{
-  if(tool==='polyline'||tool==='hatch'){finishDraft(close);return;}
+  if(tool==='polyline'||tool==='hatch'||tool==='polygonRoom'||tool==='polygonSlab'||tool==='hole'){finishDraft(close);return;}
   if(tool==='arc'&&draftPoints.length){notify('Completa los tres puntos del arco o pulsa Esc para descartarlo.');return;}
   if(close){if(!anchor||!chainStart.current||!['line','wall'].includes(tool)){notify('CLOSE requiere una cadena activa de líneas o muros.');return;}if(distance(anchor,chainStart.current)<.01){notify('El contorno ya está cerrado.');}else {if(!addAt(chainStart.current))return;notify('Contorno cerrado.');}}
   resetDraft();if(!close)notify('Trazo terminado. Enter repite el último comando.');
@@ -117,6 +123,7 @@ export const EditorCanvas=forwardRef<CanvasHandle,Props>(function EditorCanvas(p
    if(!filletFirst){setFilletFirst({id:e.id,pick:worldPoint(event)});setSelected([e.id]);notify('Pulsa la segunda línea por el lado que quieres conservar.');return;}
    try{const result=filletLines(project,filletFirst.id,filletFirst.pick,e.id,worldPoint(event),settings.radius);if(commit(result.project)){setSelected(result.ids);resetDraft();notify('Empalme creado y líneas ajustadas. Ctrl+Z deshace toda la operación.');}}catch(error){notify((error as Error).message);}return;
   }
+  if(tool==='hole'&&!draftPoints.length&&!selected.includes(e.id)&&(e.type==='polygonRoom'||e.type==='polygonSlab')){setSelected([e.id]);notify('Objeto elegido. Marca los vértices interiores y termina con Enter.');return;}
   if(tool==='hatch'&&!draftPoints.length){try{commitHatch(hatchBoundary(e));}catch(error){notify((error as Error).message);}return;}
   if(tool==='trim'||tool==='extend'){
    try{const result=editSegment(project,e.id,worldPoint(event),tool,selected);if(commit(result.project))notify(tool==='trim'?'Tramo recortado. Continúa o pulsa Esc.':'Extremo prolongado. Continúa o pulsa Esc.');}catch(error){notify((error as Error).message);}return;

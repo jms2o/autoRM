@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {componentSchema,costRowSchema} from './construction';
 import {validPolygon,hatchStrokes} from './shapeMath';
 import {expandBlock} from './drawing';
+import {regionError} from './polygons';
 
 const coord=z.number().finite().min(-100000).max(100000);
 export const pointSchema=z.object({x:coord,y:coord});
@@ -9,6 +10,7 @@ const id=z.string().min(1).max(80);
 const base={id,levelId:id,layerId:id};
 const stroke={strokeWidth:z.number().min(.001).max(2).optional()};
 const segment={a:pointSchema,b:pointSchema};
+const region={points:z.array(pointSchema).min(3).max(256),holes:z.array(z.array(pointSchema).min(3).max(128)).max(16).optional(),name:z.string().trim().min(1).max(120),z:z.number().finite().min(-100).max(1000)};
 const primitiveSchemas=[
  z.object({...base,...stroke,type:z.literal('line'),...segment}),
  z.object({...base,...stroke,type:z.literal('circle'),center:pointSchema,radius:z.number().positive().max(10000)}),
@@ -23,11 +25,13 @@ export const entitySchema=z.discriminatedUnion('type',[
  z.object({...base,type:z.literal('wall'),...segment,thickness:z.number().min(.05).max(2),height:z.number().min(.1).max(30)}),
  z.object({...base,type:z.literal('dimension'),...segment,offset:z.number().min(-100).max(100),targetId:id.optional()}),
  z.object({...base,type:z.literal('room'),...segment,name:z.string().min(1).max(120)}),
+ z.object({...base,...region,type:z.literal('polygonRoom')}),
+ z.object({...base,...region,type:z.literal('polygonSlab'),thickness:z.number().finite().min(.02).max(5)}),
  z.object({...base,type:z.literal('block'),blockId:id,at:pointSchema,angle:z.number().finite().min(-360).max(360),scale:z.number().min(.001).max(1000),mirror:z.boolean()}),
  z.object({...base,type:z.enum(['door','window']),wallId:id,t:z.number().min(0).max(1),width:z.number().min(.2).max(10),height:z.number().min(.2).max(10),sill:z.number().min(0).max(10),flip:z.boolean()})
 ]);
 export const blockSchema=z.object({id,name:z.string().trim().min(1).max(80),entities:z.array(primitiveSchema).min(1).max(200)});
-const modelAnchorSchema=z.object({point:pointSchema,objectId:id.optional(),pointIndex:z.number().int().min(0).max(256).optional()}).refine(a=>(a.objectId===undefined)===(a.pointIndex===undefined),'Referencia de punto incompleta.');
+const modelAnchorSchema=z.object({point:pointSchema,objectId:id.optional(),pointIndex:z.number().int().min(0).max(256).optional(),ringIndex:z.number().int().min(0).max(16).optional(),invalidated:z.boolean().optional()}).refine(a=>(a.objectId===undefined)===(a.pointIndex===undefined)&&(a.ringIndex===undefined||a.objectId!==undefined),'Referencia de punto incompleta.');
 const paperMarkSchema=z.discriminatedUnion('type',[
  z.object({id,type:z.literal('line'),x:coord,y:coord,x2:coord,y2:coord}),
  z.object({id,type:z.literal('rect'),x:coord,y:coord,x2:coord,y2:coord}),
@@ -56,6 +60,11 @@ export const projectSchema=z.object({
  if(new Set(p.blocks.map(b=>b.name.toLocaleLowerCase())).size!==p.blocks.length)fail('Nombres de bloques duplicados.');
  let vertices=0,strokes=0,expanded=0;
  const checkShape=(e:z.infer<typeof entitySchema>)=>{
+  if(e.type==='polygonRoom'||e.type==='polygonSlab'){
+   const count=e.points.length+(e.holes||[]).reduce((n,h)=>n+h.length,0);vertices+=count;
+   if(count>512)fail('Máximo 512 vértices por espacio o losa, incluidos los huecos.');
+   const error=regionError(e);if(error)fail(error);
+  }
   if(e.type==='line'&&Math.hypot(e.b.x-e.a.x,e.b.y-e.a.y)<.001)fail('Línea sin longitud.');
   if(e.type==='polyline'||e.type==='hatch'){
    vertices+=e.points.length;
@@ -100,4 +109,4 @@ export type Opening=Extract<Entity,{wallId:string}>;
 export type Level=Project['levels'][number];
 export const uid=()=>globalThis.crypto.randomUUID();
 export function newProject():Project{return {schemaVersion:1,id:uid(),name:'Proyecto sin título',units:'m',levels:[{id:'ground',name:'Planta baja',elevation:0,height:2.8}],layers:[{id:'walls',name:'Muros',color:'#d7e1eb',visible:true,locked:false},{id:'openings',name:'Puertas y ventanas',color:'#69c5d8',visible:true,locked:false},{id:'rooms',name:'Espacios',color:'#c3ad85',visible:true,locked:false},{id:'annotations',name:'Cotas y anotaciones',color:'#a5b4c8',visible:true,locked:false},{id:'drawing',name:'Dibujo auxiliar',color:'#b29df3',visible:true,locked:false}],entities:[],blocks:[],joinWalls:true};}
-export const entityNames:Record<Entity['type'],string>={wall:'Muro',door:'Puerta',window:'Ventana',line:'Línea',circle:'Círculo',dimension:'Cota',room:'Espacio',text:'Texto',arc:'Arco',polyline:'Polilínea',hatch:'Sombreado',block:'Bloque'};
+export const entityNames:Record<Entity['type'],string>={wall:'Muro',door:'Puerta',window:'Ventana',line:'Línea',circle:'Círculo',dimension:'Cota',room:'Espacio',polygonRoom:'Espacio poligonal',polygonSlab:'Losa poligonal',text:'Texto',arc:'Arco',polyline:'Polilínea',hatch:'Sombreado',block:'Bloque'};

@@ -11,6 +11,7 @@ export function grips(p:Project,id:string,scale=45):Grip[]{
  const b=bounds([e],p.blocks),center={x:(b.minX+b.maxX)/2,y:(b.minY+b.maxY)/2};let scalarIndex=0;
  const scalar=(key:string,label:string,value:number)=>val(key,label,value,{x:center.x+(scalarIndex++-1)*gap,y:b.maxY+gap});
  if('a'in e){pt('a','Inicio',e.a);pt('b','Final',e.b);if(e.type==='wall'){scalar('thickness','Espesor',e.thickness);scalar('height','Altura',e.height);}if(e.type==='dimension')scalar('offset','Separación de cota',e.offset);if(e.type==='room'){pt('corner1','Esquina',{x:e.a.x,y:e.b.y});pt('corner2','Esquina',{x:e.b.x,y:e.a.y});}}
+ if(e.type==='polygonRoom'||e.type==='polygonSlab'){(e.holes||[]).forEach((h,r)=>h.forEach((p,i)=>pt(`hole:${r}:${i}`,`Hueco ${r+1} · vértice ${i+1}`,p)));scalar('z','Elevación relativa',e.z);if(e.type==='polygonSlab')scalar('thickness','Espesor de losa',e.thickness);}
  if('points'in e)e.points.forEach((point,i)=>pt('vertex:'+i,'Vértice '+(i+1),point));
  if('center'in e){pt('center','Centro',e.center);pt('radius','Radio',arcPoint(e.center,e.radius,e.type==='arc'?e.startAngle+e.sweep/2:0));if(e.type==='arc'){pt('start','Inicio de arco',arcPoint(e.center,e.radius,e.startAngle));pt('end','Fin de arco',arcPoint(e.center,e.radius,e.startAngle+e.sweep));}}
  if('at'in e)pt('at','Posición',e.at);
@@ -33,6 +34,7 @@ export function dragGrip(p:Project,id:string,key:string,start:Point,end:Point,pr
  if(g.value!==undefined){const value=key==='angle'?degrees(g.value+dy*30):key==='strokeWidth'?Math.round((g.value+dy*.05)*1000)/1000:round(g.value+dy);Object.assign(e,{[key]:value});}
  else if((key==='a'||key==='b')&&'a'in e)e[key]=move(e[key]);
  else if((key==='corner1'||key==='corner2')&&e.type==='room'){if(key==='corner1'){e.a.x=round(e.a.x+dx);e.b.y=round(e.b.y+dy);}else{e.b.x=round(e.b.x+dx);e.a.y=round(e.a.y+dy);}}
+ else if(key.startsWith('hole:')&&(e.type==='polygonRoom'||e.type==='polygonSlab')){const [,r,i]=key.split(':').map(Number);e.holes![r][i]=move(e.holes![r][i]);}
  else if(key.startsWith('vertex:')&&'points'in e){const i=Number(key.split(':')[1]);e.points[i]=move(e.points[i]);}
  else if(key==='at'&&'at'in e)e.at=move(e.at);
  else if(key==='center'&&'center'in e)e.center=move(e.center);

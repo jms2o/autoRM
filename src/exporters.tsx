@@ -1,3 +1,4 @@
+import {regionRings,regionLabelPoint,regionArea} from '../shared/polygons';
 import {componentPlanLines} from '../shared/componentGeometry';
 import {footprint} from '../shared/construction';
 import {wallFootprints,unionPolygons} from '../shared/wallJoin';
@@ -32,6 +33,7 @@ export function toDxf(p:Project,levelId:string){const out:string[]=[];const pair
   else if(e.type==='arc'){pair(0,'ARC');pair(8,layer);pair(10,e.center.x);pair(20,e.center.y);pair(30,0);pair(40,e.radius);pair(50,degrees(e.sweep>0?e.startAngle:e.startAngle+e.sweep));pair(51,degrees(e.sweep>0?e.startAngle+e.sweep:e.startAngle));}
   else if(e.type==='polyline'){pair(0,'POLYLINE');pair(8,layer);pair(66,1);pair(10,0);pair(20,0);pair(30,0);pair(70,e.closed?1:0);for(const pt of e.points){pair(0,'VERTEX');pair(8,layer);pair(10,pt.x);pair(20,pt.y);pair(30,0);}pair(0,'SEQEND');pair(8,layer);}
   else if(e.type==='hatch'){if(e.pattern==='solid'){for(const triangle of triangulate(e.points)){pair(0,'SOLID');pair(8,layer);[...triangle,triangle[2]].forEach((pt,i)=>{pair(10+i,pt.x);pair(20+i,pt.y);pair(30+i,0);});}}else for(const [a,b] of hatchStrokes(e.points,e.spacing,e.angle,e.pattern==='cross'))line(a,b,layer);}
+  else if(e.type==='polygonRoom'||e.type==='polygonSlab'){for(const ring of regionRings(e))ring.forEach((v,i)=>line(v,ring[(i+1)%ring.length],layer));const at=regionLabelPoint(e);label(at,e.name,.2,layer);label({x:at.x,y:at.y-.3},`${regionArea(e).toFixed(2)} m2`,.16,layer);}
   else if(e.type==='room'){const ps=[e.a,{x:e.b.x,y:e.a.y},e.b,{x:e.a.x,y:e.b.y}];ps.forEach((v,i)=>line(v,ps[(i+1)%4],layer));label({x:(e.a.x+e.b.x)/2,y:(e.a.y+e.b.y)/2},e.name,.2,layer);}
   else if(e.type==='text')label(e.at,e.text,e.size,layer);
   else if(e.type==='dimension'){const endpoints=dimensionPoints(e,p),d=distance(endpoints.a,endpoints.b),n={x:-(endpoints.b.y-endpoints.a.y)/d,y:(endpoints.b.x-endpoints.a.x)/d},a={x:endpoints.a.x+n.x*e.offset,y:endpoints.a.y+n.y*e.offset},b={x:endpoints.b.x+n.x*e.offset,y:endpoints.b.y+n.y*e.offset};line(endpoints.a,a,layer);line(endpoints.b,b,layer);line(a,b,layer);label({x:(a.x+b.x)/2,y:(a.y+b.y)/2},d.toFixed(2),.18,layer);}

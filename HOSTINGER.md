@@ -1,5 +1,7 @@
 # Desplegar autoRM / Trazo Studio en Hostinger
 
+**Destino vigente desde v0.11: https://stately-beige-shark-17.hostingersite.com/. Mantener este dominio temporal; no conectar betaulountasociados.com ni cambiar DNS. Las menciones posteriores al dominio propio pertenecen a la preparación histórica.**
+
 Esta copia parte de Trazo Studio v0.6 y está preparada para una aplicación Node.js con Express, frontend React/Vite y MySQL. El repositorio no incluye contraseñas ni planos del navegador. La publicación en ChatGPT Sites es independiente.
 
 ## 1. Crear la aplicación

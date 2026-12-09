@@ -15,7 +15,7 @@ export function arcThrough(a:Point,m:Point,b:Point){
 }
 export function signedArea(points:Point[]){const origin=points[0];return points.reduce((sum,p,i)=>{const q=points[(i+1)%points.length];return sum+(p.x-origin.x)*(q.y-origin.y)-(q.x-origin.x)*(p.y-origin.y);},0)/2;}
 const orientation=(a:Point,b:Point,c:Point)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
-function intersects(a:Point,b:Point,c:Point,d:Point){
+export function intersects(a:Point,b:Point,c:Point,d:Point){
  const o1=orientation(a,b,c),o2=orientation(a,b,d),o3=orientation(c,d,a),o4=orientation(c,d,b),eps=1e-9;
  const within=(p:Point,a:Point,b:Point)=>p.x>=Math.min(a.x,b.x)-eps&&p.x<=Math.max(a.x,b.x)+eps&&p.y>=Math.min(a.y,b.y)-eps&&p.y<=Math.max(a.y,b.y)+eps;
  if(Math.abs(o1)<eps&&within(c,a,b)||Math.abs(o2)<eps&&within(d,a,b)||Math.abs(o3)<eps&&within(a,c,d)||Math.abs(o4)<eps&&within(b,c,d))return true;
