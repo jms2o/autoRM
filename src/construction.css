@@ -4,3 +4,5 @@
 .wall-skin-editor{border:1px solid #c3cfdd;border-radius:8px;padding:12px;margin:10px 0}.wall-style-preview{display:flex;height:38px;border:1px solid #596c7c}.wall-style-preview span{border-right:1px solid #596c7c}
 
 .construction-panel .opening-checkbox{flex-direction:row;align-items:center;gap:10px}.construction-panel .opening-checkbox input{width:auto}
+
+.interference-panel{width:min(1100px,100%)}.interference-panel select[multiple]{min-height:100px}.review-types{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.review-results{display:grid;grid-template-columns:1fr 1fr;gap:12px}.review-results article{padding:14px;border:1px solid #c3cfdd;border-radius:9px;overflow-wrap:anywhere}.review-stale{padding:12px;background:#fff0ca;color:#7b480d;border-radius:6px}.issue-location{background:#4b2634;color:#ffe1e5;padding:6px 14px;display:flex;gap:14px;align-items:center;font-size:12px}.issue-location button{background:#713b4d;border-radius:4px;padding:4px 8px}.review-3d-label{position:absolute;left:15px;bottom:35px;z-index:2;color:#ffb2bd;background:#311e30bb;padding:8px;border-radius:5px}@media(max-width:700px){.review-results{grid-template-columns:1fr}}

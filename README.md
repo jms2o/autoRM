@@ -1,6 +1,6 @@
 # Trazo Studio
 
-**Estado actual: v0.15.** La ocultación vectorial de las vistas derivadas sustituye la superposición sin oclusión descrita en el historial v0.12–v0.14; su alcance y límites están al final de este documento.
+**Estado actual: v0.16.** Incluye revisión opcional de interferencias, holguras y barridos de puertas, calculada bajo demanda en segundo plano. Su alcance y límites están al final de este documento. Conserva la oclusión vectorial de v0.15 y las funciones anteriores; las secciones por versión documentan su evolución.
 
 Editor arquitectónico web, primera entrega funcional. **No es AutoCAD ni ofrece equivalencia completa con AutoCAD Architecture/MEP.**
 
@@ -70,12 +70,12 @@ Las pruebas comprueban integridad del modelo, aberturas, volumen neto, eliminaci
 
 Destino actual: **https://stately-beige-shark-17.hostingersite.com/**. No conectar ni modificar `betaulountasociados.com` ni sus DNS.
 
-El directorio `server/` contiene una implementación inicial Express/MySQL de cuentas, sesiones y versiones. No está conectado ni validado contra una base de datos real. Antes de producción requiere pruebas de integración y revisión operativa.
+El directorio `server/` contiene la API Express/MySQL de cuentas, sesiones y revisiones. El despliegue temporal actual tiene MySQL y se valida con operaciones autenticadas de guardado y recuperación; las instrucciones siguientes son la guía inicial de configuración. Sites conserva almacenamiento local, sin esa API. Mantén backups y revisión operativa antes de confiarle planos reales.
 
 1. Usar `package.hostinger.json` como `package.json` en una copia destinada a Hostinger, e instalar sus dependencias generando su propio lockfile.
 2. Crear una nueva aplicación Node.js en el sitio correcto; comprobar primero cualquier contenido existente.
 3. Configurar `DB_HOST=127.0.0.1`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` o `DATABASE_URL` como secretos del servidor.
-4. Configurar `NODE_ENV=production`, `APP_ORIGIN=https://betaulountasociados.com`, `VITE_API_ENABLED=true` (antes del build) y `ALLOW_REGISTRATION` según la política de acceso. Nunca publicar contraseñas en variables `VITE_*`.
+4. Configurar `NODE_ENV=production`, `APP_ORIGIN=https://stately-beige-shark-17.hostingersite.com`, `VITE_API_ENABLED=true` (antes del build) y `ALLOW_REGISTRATION` según la política de acceso. Nunca publicar contraseñas en variables `VITE_*`.
 5. Ejecutar `npm run db:migrate`; build `npm run build`; arranque `npm start`, entrada `dist-server/index.js`.
 6. Verificar creación de cuenta, aislamiento entre propietarios, sesión, guardado, conflictos de revisión, restauración, backups y HTTPS antes de usar planos reales.
 
@@ -411,3 +411,47 @@ Precisión y alcance explícitos:
 La prueba de rendimiento usa 60 sólidos sencillos separados, exige menos de 50000 unidades de trabajo y un margen de cinco segundos para detectar regresiones grandes; el tiempo medido localmente es de decenas de milisegundos para ese caso. No es una garantía para cualquier modelo ni un benchmark de GPU. El caso que supera el límite de entrada se rechaza con aviso en menos de un segundo en la máquina de prueba. Revisión Edge/Playwright de oclusión, opción de ocultas y Deshacer/Rehacer real, dirección/profundidad, patrones, mismos caminos de vista previa y LAYOUT, actualización tras editar el modelo, SVG/PDF, escala y reapertura JSON, sin errores JavaScript de página.
 
 El script autenticado de MySQL conserva además una vista con `hiddenLines: dashed` y su vínculo a LAYOUT al guardar/restaurar revisiones. Tras subir el commit se contrasta **versión, commit y hash** de `/version.json` y `/api/health` en **https://stately-beige-shark-17.hostingersite.com/**; el Site existente se publica por separado con el mismo código y sus permisos actuales. No conectar ni modificar `betaulountasociados.com` ni sus DNS.
+
+
+## v0.16 — Revisar interferencias bajo demanda
+
+**Revisar** abre un apartado opcional. Sólo **Calcular/Revisar** inicia el análisis: abrir el panel, editar el modelo o cambiar filtros no lo ejecuta. Se distinguen **Intersección física**, **Holgura insuficiente** y **Barrido de puerta**. La holgura configurable admite 0.001–10 m; es una distancia elegida por el usuario, no un requisito normativo.
+
+Cada aviso identifica ambos objetos mediante nombre, ID, tipo y nivel; incluye ubicación aproximada XYZ, magnitud y motivo. **Ir al problema → Planta / 3D** encuadra el lugar y marca las cajas aproximadas de ambos objetos. Para pares de niveles diferentes ofrece también la planta del segundo nivel; 3D muestra todos los niveles. Las cajas y el punto no representan el volumen exacto de intersección. Las marcas de revisión no se añaden al plano ni a LAYOUT/SVG/PDF.
+
+### Alcance geométrico y relaciones previstas
+
+- Compara sólidos actuales de caras planas: muros rectos genéricos/compuestos con vanos descontados en todo el espesor, marcos/paneles, losas rectangulares y poligonales con huecos, columnas, vigas, zapatas, escaleras, rampas y cubiertas. Usa giros, pendientes y elevaciones absolutas entre niveles; el vidrio cuenta como sólido. Las capas de un muro forman un único sólido arquitectónico a efectos de choque, sin avisos entre sus propios materiales.
+- La intersección usa SAT entre piezas convexas; su magnitud es la máxima profundidad de penetración de un par de piezas, **no volumen intersectado ni desplazamiento mínimo del objeto compuesto completo**. La holgura es distancia euclídea entre superficies (incluye contactos de distancia cero). Tolerancia geométrica: 0.00001 m; detalles menores no son fiables.
+- Excluye las parejas vano/muro anfitrión. Con las uniones de muros activadas, excluye contactos/solapes entre muros del mismo nivel que resuelve su unión geométrica; incluye los parches de sus esquinas al comprobar otros obstáculos. Un espacio separado entre dos muros sigue siendo candidato de holgura. Con uniones desactivadas, sus solapes se avisan.
+- Omite apoyo horizontal losa/muro cuando la base de la losa coincide con la coronación del muro dentro de 1 mm, hay proximidad real y la penetración no supera 1 mm. Una losa que penetra más se avisa. No infiere todas las relaciones constructivas previstas: una unión de viga/columna, por ejemplo, puede requerir interpretación del proyectista.
+- Filtros de nivel, tipo y categoría: al menos uno de los dos extremos debe coincidir a la vez con niveles y tipos seleccionados; el otro puede pertenecer a otro nivel/tipo. Así se conservan los conflictos entre plantas. Por defecto se excluyen entidades en capas ocultas; **Incluir capas ocultas** permite revisarlas. Los componentes constructivos no tienen capa y siempre participan en ese alcance.
+- **Construcción → Mueble / obstáculo** permite modelar cajas 3D con nombre, nivel, dimensiones, posición y giro mediante la edición existente. Se guardan en JSON/MySQL y participan en planta, 3D, vistas derivadas, exportaciones y deshacer/rehacer. Quedan fuera de la base automática de volumen constructivo del presupuesto. Los bloques/símbolos 2D no aportan volumen: se enumeran como no resueltos para evitar declarar libre un mueble sin geometría. Espacios, textos, líneas y demás anotaciones no se consideran sólidos físicos.
+
+### Barrido abatible
+
+Se revisan las hojas de puertas abatibles desde 0 hasta el ángulo elegido (1–90°), independientemente de su apertura actual, contra los demás sólidos modelados salvo su propio muro anfitrión. Respeta mano/lado, giros, doble hoja y estilos actuales. Las puertas anteriores sin estilo usan la hoja rectangular genérica con bisagra izquierda del símbolo anterior; asigna un estilo si necesitas otra mano. Las correderas y puertas fijas no se analizan como abatibles; tampoco se comprueban barridos de ventanas ni mecanismos no modelados.
+
+El barrido evalúa posiciones reales, acota el movimiento máximo de la hoja y subdivide intervalos de forma adaptativa. Confirma un aviso sólo al encontrar contacto/intersección en una posición concreta, indicando su ángulo y penetración (cero para contacto). Los intervalos que no puede demostrar libres al llegar a 0.25° o 512 posiciones por pareja se muestran en **Casos no resueltos**; no se presenta un muestreo incierto como barrido libre. Tampoco se atribuyen al barrido partes inmóviles del marco.
+
+### Reporte calculado y compatibilidad
+
+El reporte es una instantánea separada del proyecto editable: conserva fecha, opciones, huella SHA-256 del documento, resultados, estadísticas y casos no resueltos. Se guarda localmente por ID de proyecto y se exporta como JSON independiente. **No se incorpora al JSON del plano, revisiones del plano, MySQL, cantidades ni hojas LAYOUT**, y no se sincroniza entre dispositivos. Exporta el reporte para conservar una copia externa; no hay importación de reportes en esta entrega. Al reabrir el panel se recuperan las opciones del último reporte calculado.
+
+Cualquier cambio del documento o filtros lo marca **INVALIDADO / HISTÓRICO** y deshabilita la navegación; el resultado anterior sigue disponible para exportación, marcado como histórico. La huella es conservadora e incluye todo el documento, incluso cambios no geométricos. Deshacer hasta la instantánea exacta y recuperar sus filtros puede devolverle vigencia sin recalcular. Cerrar o cancelar detiene el trabajador sin crear un resultado nuevo. Se mantiene `schemaVersion: 1`; proyectos anteriores conservan sus muros y aberturas. El único tipo nuevo del plano es el componente opcional `furniture`, validado por el esquema común de dimensiones y referencias existente, sin migración SQL.
+
+### Rendimiento y límites visibles
+
+La geometría y las pruebas se ejecutan en un **Web Worker** creado sólo por el botón; no hay alternativa síncrona que bloquee el editor si el navegador no lo admite. Un barrido inicial de cajas reduce los pares candidatos; la confirmación usa la geometría real. El reporte muestra 25 avisos o 50 casos no resueltos por página para no construir miles de tarjetas a la vez.
+
+Presupuestos por cálculo: 2048 piezas por objeto, 20000 piezas totales, 50000 pares candidatos, 200000 comprobaciones de geometría, 50000 posiciones de hojas, 2000 avisos y 15 s de trabajador. Alcanzarlos produce un reporte **incompleto**, con el alcance restante indicado; no equivale a ausencia de problemas. Si el trabajador no responde en 25 s se termina sin un reporte nuevo. Cancelar/cerrar también lo termina. Geometría degenerada, bloques 2D e intervalos inciertos se enumeran explícitamente. Reduce filtros o divide la revisión cuando se agote un límite.
+
+No es un kernel BRep ni un análisis de tolerancias constructivas; no resuelve superficies curvas arbitrarias, deformaciones, herrajes, recorridos humanos, intención de montaje ni objetos no modelados. **No verifica reglamentos, accesibilidad, evacuación ni seguridad estructural y no certifica planos ejecutivos.** Los avisos requieren revisión del proyectista; las exclusiones previstas no prueban una solución constructiva correcta.
+
+### Validación
+
+`npm run build:hostinger` y `npm test`: **148 pruebas**, incluidas 12 nuevas de SAT/distancia euclídea, cajas superpuestas sin choque, penetración/holgura, vanos en muros compuestos, contactos previstos y uniones desactivadas, huecos de losa, rampas inclinadas, varios niveles, capas ocultas, barridos intermedios y extremos de puertas anchas giradas, correderas, intervalos inciertos, compatibilidad, reporte separado/huellas de deshacer y límites de resultados. El caso de 600 sólidos separados exige menos de 100 candidatos y cinco segundos de margen; localmente toma alrededor de 80 ms. No garantiza ese tiempo en cualquier dispositivo o modelo.
+
+La prueba Edge/Playwright comprueba ejecución explícita sin recálculos al editar, categorías, exportación separada, navegación planta/WebGL, invalidación y deshacer real, filtros, persistencia local, paginación de 2000 avisos, cancelación y respuesta de la interfaz con 600 objetos densamente solapados. El intervalo de comprobación de respuesta mantuvo una separación máxima aproximada de 31 ms en la ejecución local; no es un benchmark general. La prueba autenticada MySQL incluye ahora un Mueble / obstáculo y conserva dos revisiones del proyecto, estilos, vistas y documentación sin guardar el reporte en el plano.
+
+La publicación se verifica por separado en **https://stately-beige-shark-17.hostingersite.com/** (`version.json`, commit, hash de fuentes, API y guardado/recuperación autenticados) y en el Site existente, conservando sus permisos. No conectar ni modificar `betaulountasociados.com` ni sus DNS.

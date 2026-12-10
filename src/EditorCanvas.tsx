@@ -1,3 +1,4 @@
+import type {IssueFocus} from './issueFocus';
 import {styleThickness} from '../shared/wallStyles';
 import {placeViewLine} from '../shared/derivedViews';
 import {createPolygon,addPolygonHole} from '../shared/polygonEditing';
@@ -17,9 +18,9 @@ import {dimensionTarget} from '../shared/dimensions';
 export type Tool=DrawingTool;
 export interface CanvasHandle {fit:()=>void;zoom:(factor:number)=>void;command:(value:string)=>void;cancel:(clearSelection?:boolean)=>void;hasAnchor:()=>boolean;finish:(close?:boolean)=>void;}
 export interface DrawSettings{openingStyleId:string;wallStyleId:string;sectionId:string;thickness:number;height:number;width:number;sill:number;label:string;offset:number;radius:number;hatchPattern:'diagonal'|'cross'|'solid';hatchSpacing:number;hatchAngle:number;blockId:string;blockScale:number;blockAngle:number;}
-interface Props{project:Project;levelId:string;tool:Tool;settings:DrawSettings;selected:string[];setSelected:(ids:string[])=>void;commit:(p:Project)=>boolean;notify:(s:string)=>void;grid:boolean;ortho:boolean;polar:number|null;references:boolean;ghost:boolean;onPointer:(p:Point)=>void;onZoom:(n:number)=>void;onAction:(action:'erase'|'move'|'copy'|'scale'|'rotate'|'grips'|'properties'|'selectall')=>void;}
+interface Props{issueFocus:IssueFocus|null;project:Project;levelId:string;tool:Tool;settings:DrawSettings;selected:string[];setSelected:(ids:string[])=>void;commit:(p:Project)=>boolean;notify:(s:string)=>void;grid:boolean;ortho:boolean;polar:number|null;references:boolean;ghost:boolean;onPointer:(p:Point)=>void;onZoom:(n:number)=>void;onAction:(action:'erase'|'move'|'copy'|'scale'|'rotate'|'grips'|'properties'|'selectall')=>void;}
 export const EditorCanvas=forwardRef<CanvasHandle,Props>(function EditorCanvas(props,ref){
- const {project,levelId,tool,settings,selected,setSelected,commit,notify,grid,ortho,polar,references,ghost,onPointer,onZoom,onAction}=props;
+ const {issueFocus,project,levelId,tool,settings,selected,setSelected,commit,notify,grid,ortho,polar,references,ghost,onPointer,onZoom,onAction}=props;
  const svg=useRef<SVGSVGElement>(null),[size,setSize]=useState({w:0,h:0}),[view,setView]=useState({x:110,y:570,scale:45}),[anchor,setAnchor]=useState<Point|null>(null),[cursor,setCursor]=useState<Point|null>(null),[snapKind,setSnapKind]=useState('');
  const pan=useRef<{x:number;y:number;vx:number;vy:number}|null>(null),chainStart=useRef<Point|null>(null);
  const selectDrag=useRef<{start:Point;pointerId:number;shift:boolean}|null>(null),[selectionBox,setSelectionBox]=useState<{a:Point;b:Point}|null>(null),[menu,setMenu]=useState<{x:number;y:number}|null>(null);
@@ -37,6 +38,7 @@ export const EditorCanvas=forwardRef<CanvasHandle,Props>(function EditorCanvas(p
  useEffect(()=>{fit();},[project.id,levelId]);
  const previousSize=useRef(size);
  useEffect(()=>{const previous=previousSize.current;if(!previous.w||!previous.h)fit();else setView(v=>({...v,x:v.x+(size.w-previous.w)/2,y:v.y+(size.h-previous.h)/2}));previousSize.current=size;},[size.w,size.h]);
+ useEffect(()=>{if(!issueFocus||!size.w||!size.h)return;const radius=2.5,scale=Math.max(20,Math.min(220,size.w/(radius*2),size.h/(radius*2)));setView({scale,x:size.w/2-issueFocus.point.x*scale,y:size.h/2+issueFocus.point.y*scale});},[issueFocus?.nonce,size.w,size.h]);
  useEffect(()=>{resetDraft();},[tool,levelId,project.id]);
  useEffect(()=>{if(offsetTarget&&!project.entities.some(e=>e.id===offsetTarget))setOffsetTarget(null);},[project.entities,offsetTarget]);
  useEffect(()=>onZoom(view.scale),[view.scale]);
@@ -147,6 +149,7 @@ export const EditorCanvas=forwardRef<CanvasHandle,Props>(function EditorCanvas(p
   <g transform={`translate(${view.x} ${view.y}) scale(${view.scale} ${-view.scale})`}>
    {ghost&&project.levels.filter(l=>l.id!==levelId).map(l=><PlanEntities key={l.id} project={project} levelId={l.id} ghost/>)}
    <PlanEntities project={shown} levelId={levelId} selected={selected} onSelect={select} onComponentSelect={tool==='grips'?(id,e)=>{if(e.button===0)setSelected([id]);else if(e.button===1)down(e);}:undefined} hitWidth={10/view.scale} onViewEndpoint={tool==='sectionLine'||tool==='grips'?startViewGrip:undefined}/>
+   {issueFocus&&<g data-issue-focus="true" pointerEvents="none" stroke="#ff6578" fill="none" strokeWidth={2/view.scale}>{issueFocus.boxes.map((b,i)=><rect key={i} x={b.min.x} y={b.min.y} width={b.max.x-b.min.x} height={b.max.y-b.min.y} strokeDasharray={`${8/view.scale} ${5/view.scale}`}/>)}<circle cx={issueFocus.point.x} cy={issueFocus.point.y} r={13/view.scale}/><path d={`M ${issueFocus.point.x-.25} ${issueFocus.point.y} h .5 M ${issueFocus.point.x} ${issueFocus.point.y-.25} v .5`}/></g>}
    {handles.map(g=><g key={g.key} data-grip={g.key} role="button" aria-label={g.label} onPointerDown={e=>startGrip(g,e)} style={{cursor:g.value===undefined?'move':'ns-resize'}}><rect x={g.point.x-6/view.scale} y={g.point.y-6/view.scale} width={12/view.scale} height={12/view.scale} rx={2/view.scale} fill={g.value===undefined?'#67d6ff':'#efb965'} stroke="#111b29" strokeWidth={1.5/view.scale}/><title>{g.label}{g.value!==undefined?': '+g.value.toFixed(3)+' · Arrastra verticalmente':''}</title></g>)}
    {draftPoints.length>0&&<g pointerEvents="none" stroke="#efb965" fill="none" strokeWidth={1.5/view.scale}><polyline points={[...draftPoints,...(cursor?[cursor]:[])].map(p=>`${p.x},${p.y}`).join(' ')} strokeDasharray={`${4/view.scale} ${3/view.scale}`}/>{arcPreview&&<path d={arcPreview}/>} {draftPoints.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r={3/view.scale} fill="#efb965"/>)}</g>}
    {anchor&&cursor&&tool!=='scale'&&<g stroke="#efb965" strokeWidth={1.2/view.scale} fill="none" pointerEvents="none" strokeDasharray={`${5/view.scale} ${4/view.scale}`}>
