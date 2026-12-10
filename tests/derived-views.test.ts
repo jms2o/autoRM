@@ -52,7 +52,7 @@ test('stair, inclined ramp and mono/gable roof profiles derive real slopes and e
 test('post-model changes update profiles, levels and SVG while preserving saved definition',()=>{
  const p=newProject(),v=view(p);p.views=[v];p.components=[component('slab')];const before=JSON.stringify(v);near(area(deriveView(p,v).shapes[0].cut),8);
  p.components[0].height=.3;near(area(deriveView(p,v).shapes[0].cut),1.2);p.levels[0].elevation=6;assert.match(svgDerivedView(p,v),/\+6.00 m/);assert.equal(JSON.stringify(v),before);
- const a=svgDerivedView(p,v,50),b=svgDerivedView(p,v,100);assert.match(a,/1:50/);assert.match(b,/1:100/);const wa=Number(a.match(/width="([0-9.]+)mm"/)![1]),wb=Number(b.match(/width="([0-9.]+)mm"/)![1]);near(wa,wb*2);assert.match(a,/Trazo fuerte/);assert.match(a,/Sin eliminación/);
+ const a=svgDerivedView(p,v,50),b=svgDerivedView(p,v,100);assert.match(a,/1:50/);assert.match(b,/1:100/);const wa=Number(a.match(/width="([0-9.]+)mm"/)![1]),wb=Number(b.match(/width="([0-9.]+)mm"/)![1]);near(wa,wb*2);assert.match(a,/Trazo fuerte/);assert.match(a,/Ocultas suprimidas/);
 });
 
 test('placing and editing a line is validated, immutable and ready for undo/redo snapshots',()=>{

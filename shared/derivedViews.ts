@@ -1,3 +1,4 @@
+import {resolveOcclusion,type ProjectionSolid,type ViewEdge} from './viewOcclusion';
 import {openingParts} from './openingGeometry';
 import {openingIdentifier} from './openingStyles';
 import {wallMaterialSlabs,loopRegions} from './wallMaterials';
@@ -5,12 +6,11 @@ import {uid,projectSchema,type Point,type Project,type DerivedView,type Sheet} f
 import {bounds,wallPieces,lerp,distance,openingPose} from './geometry';
 import {componentTriangles,type Vertex3} from './componentGeometry';
 import {regionSolid,regionTriangles} from './polygons';
-import {unionPolygons} from './wallJoin';
 import {signedArea} from './shapeMath';
 
 export function newDerivedView(p:Project,a?:Point,b?:Point):DerivedView{
  const box=bounds(p.entities,p.blocks,p.components||[]),y=(box.minY+box.maxY)/2;
- return {id:uid(),name:`Corte ${(p.views?.length||0)+1}`,a:a??{x:box.minX-1,y},b:b??{x:box.maxX+1,y},kind:'section',direction:'left',depth:20,scale:100,showLabels:true,showLevels:true,showMarker:true};
+ return {id:uid(),name:`Corte ${(p.views?.length||0)+1}`,a:a??{x:box.minX-1,y},b:b??{x:box.maxX+1,y},kind:'section',direction:'left',depth:20,scale:100,showLabels:true,showLevels:true,showMarker:true,hiddenLines:'suppress'};
 }
 export function viewBasis(v:DerivedView){const length=distance(v.a,v.b),ux=(v.b.x-v.a.x)/length,uy=(v.b.y-v.a.y)/length,sign=v.direction==='left'?1:-1;return {length,ux,uy,nx:-uy*sign,ny:ux*sign};}
 type V={x:number;y:number;d:number};
@@ -40,17 +40,17 @@ export function convexView(mesh:Vertex3[][],view:DerivedView){
  const cut=clip(clip(hull(hits).map(p=>({...p,d:0})),'x',0,true),'x',length,false).map(p=>({x:p.x,y:p.y}));
  return {cut:cut.length>=3&&Math.abs(signedArea(cut))>1e-9?cut:[],projected};
 }
-export type DerivedShape={id:string;name:string;kind:string;cut:Point[][];projected:Point[][];material?:string;color?:string;pattern?:'solid'|'diagonal'|'cross'};
+export type DerivedShape={id:string;name:string;kind:string;cut:Point[][];projected:Point[][];material?:string;color?:string;pattern?:'solid'|'diagonal'|'cross';visibleEdges:ViewEdge[];hiddenEdges:ViewEdge[]};
 export function deriveView(project:Project,view:DerivedView){
- const shapes:DerivedShape[]=[],allowed=(id:string)=>!view.levelIds||view.levelIds.includes(id);
+ const solids:ProjectionSolid[]=[],shapes:DerivedShape[]=[],allowed=(id:string)=>!view.levelIds||view.levelIds.includes(id);
  const elevation=new Map(project.levels.map(l=>[l.id,l.elevation]));
  const visible=project.entities.filter(e=>allowed(e.levelId)&&project.layers.some(l=>l.id===e.layerId&&l.visible));
  const levels=project.levels.filter(l=>allowed(l.id));
  function object(id:string,name:string,kind:string,parts:Vertex3[][][],appearance?:Pick<DerivedShape,'material'|'color'|'pattern'>){
-  const cuts:Point[][]=[],projections:Point[][]=[];
-  for(const part of parts){const result=convexView(part,view);if(result.cut.length>=3)cuts.push(result.cut);if(result.projected.length>=3)projections.push(result.projected);}
-  const cut=unionPolygons(cuts).loops,projected=unionPolygons(projections).loops;
-  if(cut.length||projected.length)shapes.push({id,name,kind,cut,projected,...appearance});
+  const caps:Point[][]=[],cuts:Point[][]=[],projections:Point[][]=[];
+  for(const part of parts){const cap=convexView(part,{...view,kind:'section'}).cut;if(cap.length>=3)caps.push(cap);const result=convexView(part,view);if(result.cut.length>=3)cuts.push(result.cut);if(result.projected.length>=3)projections.push(result.projected);}
+  const cut=cuts,projected=projections;
+  if(cut.length||projected.length){shapes.push({id,name,kind,cut,projected,visibleEdges:[],hiddenEdges:[],...appearance});solids.push({id,parts:parts.map(part=>part.map(t=>t.map(p=>viewPoint(p,view)))),caps});}
  }
  const parts=(triangles:Vertex3[][])=>{const result:Vertex3[][][]=[];for(let i=0;i<triangles.length;i+=12)result.push(triangles.slice(i,i+12));return result;};
  for(const c of project.components||[])if(allowed(c.levelId))object(c.id,c.name,c.kind,parts(componentTriangles(c,elevation.get(c.levelId)||0)));
@@ -74,7 +74,9 @@ export function deriveView(project:Project,view:DerivedView){
  for(const level of levels){minZ=Math.min(minZ,level.elevation);maxZ=Math.max(maxZ,level.elevation);}
  if(!Number.isFinite(minX)){minX=0;maxX=length;}if(!Number.isFinite(minZ)){minZ=0;maxZ=3;}
 
- return {shapes,levels,bounds:{minX:minX-1,maxX:maxX+1,minZ:minZ-.8,maxZ:Math.max(maxZ,minZ+1)+1}};
+ const visibility=resolveOcclusion(solids,length,view.depth,view.kind==='section');
+ for(const shape of shapes){const projected=visibility.projected.get(shape.id)||[],cut=visibility.cuts.get(shape.id)||[];shape.projected=projected;shape.cut=cut;shape.visibleEdges=visibility.visibleEdges.get(shape.id)||[];shape.hiddenEdges=visibility.hiddenEdges.get(shape.id)||[];}
+ return {shapes,levels,warning:visibility.warning,stats:visibility.stats,bounds:{minX:minX-1,maxX:maxX+1,minZ:minZ-.8,maxZ:Math.max(maxZ,minZ+1)+1}};
 }
 export function placeViewLine(project:Project,id:string|undefined,a:Point,b:Point){
  const existing=project.views?.find(v=>v.id===id);if(id&&!existing)throw Error('Vista inexistente.');const view=existing?{...existing,a,b}:newDerivedView(project,a,b);

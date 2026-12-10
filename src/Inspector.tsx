@@ -10,7 +10,7 @@ import {signedArea} from '../shared/shapeMath';
 import type {DrawSettings,Tool} from './EditorCanvas';
 export function Numeric({label,value,onChange,min,max,step=.01,unit='m'}:{label:string,value:number,onChange:(n:number)=>void,min?:number,max?:number,step?:number,unit?:string}){
  const [draft,setDraft]=useState(String(value));useEffect(()=>setDraft(String(Math.round(value*10000)/10000)),[value]);
- const apply=()=>{const n=Number(draft);if(draft!==''&&Number.isFinite(n)&&(min===undefined||n>=min)&&(max===undefined||n<=max))onChange(n);else setDraft(String(value));};
+ const apply=()=>{const n=Number(draft);if(draft!==''&&Number.isFinite(n)&&(min===undefined||n>=min)&&(max===undefined||n<=max)){if(n!==value)onChange(n);}else setDraft(String(value));};
  return <label className="field"><span>{label}</span><div className="input-unit"><input aria-label={label} type="number" value={draft} min={min} max={max} step={step} onChange={e=>setDraft(e.target.value)} onBlur={apply} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/><small>{unit}</small></div></label>;
 }
 export function Inspector({project,levelId,selected,tool,settings,setSettings,update,remove,duplicate,onClose,onExplode,onWallStyles,onAssignStyle,onOpeningStyles,onAssignOpening}:{onOpeningStyles:()=>void;onAssignOpening:(id:string,styleId?:string)=>void;onWallStyles:()=>void;onAssignStyle:(id:string,styleId?:string)=>void;project:Project,levelId:string,selected:string[],tool:Tool,settings:DrawSettings,setSettings:(s:DrawSettings)=>void,update:(e:Entity)=>boolean,remove:()=>void,duplicate:()=>void,onClose:()=>void,onExplode:()=>void}){
@@ -47,6 +47,6 @@ export function Inspector({project,levelId,selected,tool,settings,setSettings,up
    <p className="helper">{['door','window'].includes(tool)?'Coloca la abertura sobre un muro. Se conservará su relación al moverlo.':tool==='text'?'Haz clic para colocar la anotación.':'Marca puntos o escribe coordenadas en la barra de comandos. Para polígonos, Enter cierra el contorno.'}</p>
   </>:<div className="empty-properties"><SlidersHorizontal size={25}/><h3>{selected.length>1?`${selected.length} elementos`:'Tu diseño, con precisión'}</h3><p>{selected.length>1?'Usa Mover o Supr para editar la selección.':'Selecciona un elemento para consultar y editar sus dimensiones.'}</p>{selected.length>1&&<button className="wide-button danger" onClick={remove}><Trash2 size={15}/>Eliminar selección</button>}</div>}
   <div className="panel-title lower-title"><span>RESUMEN DEL NIVEL</span></div><div className="quantity-main"><strong>{q.area.toFixed(2)}</strong><span>m² de espacios</span></div><div className="quantity-list"><div><span>Longitud de muros</span><b>{q.length.toFixed(2)} m</b></div><div><span>Volumen neto de muros</span><b>{q.volume.toFixed(2)} m³</b></div><div><span>Puertas / ventanas</span><b>{q.doors} / {q.windows}</b></div><div><span>Elevación del nivel</span><b>{level.elevation.toFixed(2)} m</b></div></div><p className="helper small">Cantidades geométricas orientativas. Los espacios superpuestos y las uniones de muros no se descuentan.</p>
-  <div className="inspector-footer"><span className="tiny-dot"/>Proyecto en metros · v0.14</div>
+  <div className="inspector-footer"><span className="tiny-dot"/>Proyecto en metros · v0.15</div>
  </aside>;
 }

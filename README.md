@@ -1,5 +1,7 @@
 # Trazo Studio
 
+**Estado actual: v0.15.** La ocultación vectorial de las vistas derivadas sustituye la superposición sin oclusión descrita en el historial v0.12–v0.14; su alcance y límites están al final de este documento.
+
 Editor arquitectónico web, primera entrega funcional. **No es AutoCAD ni ofrece equivalencia completa con AutoCAD Architecture/MEP.**
 
 ## Versión publicada en ChatGPT Sites
@@ -369,3 +371,43 @@ Validación de entrega: `npm run build:hostinger` y `npm test` (**124 pruebas**)
 `scripts/verify-mysql.ts` comprueba ahora un proyecto v0.14 con muro compuesto, estilo de ventana, cuadro y anotación: guarda dos revisiones, modifica medidas/materiales y el muro, vuelve a iniciar sesión, recupera documentos completos y verifica tabla/cantidades, histórico y conflicto 409. Credenciales aleatorias sólo en memoria con `--create-account`; queda un proyecto/cuenta QA para auditoría, sin tocar proyectos existentes. La prueba se ejecuta contra el despliegue después de verificar versión y hash; `/api/health` por sí solo sigue siendo insuficiente.
 
 Destino: **https://stately-beige-shark-17.hostingersite.com/** y el Site existente con sus permisos conservados. No conectar ni modificar `betaulountasociados.com` ni sus DNS. La documentación y cantidades son de anteproyecto, sin certificación ejecutiva o estructural.
+
+
+## v0.15 — Oclusión vectorial en cortes y fachadas
+
+Las vistas derivadas resuelven ahora qué superficies y aristas quedan delante de otras en la dirección de observación. **Cortes / fachadas → Líneas ocultas** permite **Suprimir** (predeterminado) o **Mostrar con trazos**, guardado de forma independiente por vista. Las vistas anteriores sin ese campo se abren con ocultas suprimidas. Cambiar la opción es una operación del historial y se conserva en JSON, versiones locales y MySQL, sin migración SQL.
+
+### Representación y geometría
+
+- **Material cortado:** sección a profundidad cero, relleno opaco, patrones de material existentes y contorno fuerte. Se mantiene la distinción de las capas de muros compuestos. Las intersecciones superpuestas en el mismo plano tienen una única prioridad estable de dibujo.
+- **Superficie y contorno visibles:** relleno tenue sólo en las regiones visibles, con aristas continuas finas. Las superficies que estén detrás se recortan; no se simula ocultación pintando simplemente un objeto entero encima de otro.
+- **Línea oculta:** segmentos de aristas detrás de otra cara, en gris y con trazos cuando se activan. No se rellenan superficies ocultas. Las líneas ocultas se suprimen al elegir esa opción; etiquetas de objetos totalmente ocultos también se omiten. Las cotas de nivel y los títulos son anotaciones, no sólidos y no se ocultan.
+
+El motor trabaja en coordenadas de la vista, con profundidad desde su plano y caras planas de los sólidos actuales. Recorta las caras por ancho, dirección y profundidad. Cada cara conserva una función de profundidad sobre su proyección; se sustrae la región de cada cara que tenga otra por delante, incluso si dos superficies inclinadas cambian de orden dentro de la imagen. Los sólidos atravesados por el plano tienen tapa de recorte a profundidad cero; en fachada esa tapa se representa sin patrón de corte.
+
+Las caras opuestas coplanares de prismas adyacentes del mismo objeto se cancelan antes de extraer contornos, y se unen caras coplanares para evitar diagonales de triangulación. Las aristas se subdividen por su intervalo visible/oculto, manteniendo profundidad variable. Un índice espacial reduce comparaciones entre piezas alejadas. La representación es vectorial, no un mapa de profundidad de píxeles.
+
+Se aplica a muros genéricos y compuestos, huecos de puertas/ventanas, marcos y paneles paramétricos (incluidas hojas abiertas), losas rectangulares y poligonales con huecos, pisos visuales de espacios, escaleras, rampas, cubiertas y demás componentes rectangulares. Usa niveles, giros, pendientes, medidas, estado de apertura y visibilidad de capas actuales. Las capas ocultas y niveles excluidos tampoco actúan como obstáculos. El vidrio se trata **como sólido opaco en estas vistas técnicas**, aunque sea translúcido en 3D: esta política se indica en la interfaz y en SVG/PDF. Una puerta abierta puede dejar libre su hueco; una hoja o vidrio cerrado situado delante puede ocultar lo que haya detrás.
+
+Los huecos siguen la geometría real. En una losa horizontal, su borde delantero o posterior puede ocultar un objeto situado más allá del hueco; no se vuelve transparente toda la losa por tener un patio. Una línea de corte dentro de un hueco permite ver un objeto dentro de él si ninguna otra cara está delante.
+
+### Consistencia, límites y comportamiento ante errores
+
+Vista previa, ventanas LAYOUT, SVG e impresión/PDF usan el mismo resultado de visibilidad en coordenadas de modelo. Cambiar escala modifica grosores y separación de trazos físicos, sin recalcular otra geometría aproximada. Cambios del modelo, niveles, estilos, capas o definición de vista actualizan la oclusión; se conservan encuadre, anotaciones, tabla y cajetín de cada hoja. El exportador no obtiene una captura de pantalla. DXF continúa siendo la exportación en planta de las entregas anteriores; esta entrega no añade exportación DXF de vistas verticales ni DWG.
+
+Precisión y alcance explícitos:
+
+- Cálculo para **sólidos de caras planas generados por los objetos existentes**. No es un motor de visibilidad de superficies curvas, splines o BRep arbitrarios; los símbolos 2D no aportan sólidos. El resultado no añade detalles que no existen en la geometría (herrajes, armados, encuentros de fabricante, etc.).
+- Tolerancia de profundidad de 0.0000001 m; superficies a menor separación se consideran empatadas. Se agrupan planos con coeficientes cuantizados a esa precisión. En un empate entre objetos, gana el ID lexicográficamente menor, de modo que reordenar entidades no cambia arbitrariamente el dibujo. Esta regla no determina prioridad constructiva de materiales.
+- Las caras de área proyectada menor de 0.0000000001 m² se omiten; superficies casi tangentes y detalles submicrométricos no son fiables. No se presenta precisión absoluta de un kernel CAD industrial ni análisis de tolerancias constructivas.
+- Presupuesto máximo por vista: 20000 triángulos de entrada, 3000 caras resultantes, 12000 aristas, 800000 unidades de trabajo de recorte/unión y 100000 fragmentos intermedios. Son límites de ejecución, no límites de construcción. La complejidad depende del solape y no sólo del número de objetos.
+- Si se supera un límite o no se pueden cerrar contornos numéricamente ambiguos, se muestra **Vista no resuelta** con la causa. Se suprime toda la geometría no verificada de esa vista; el aviso sale también en LAYOUT/SVG/PDF. No se sustituye por la antigua superposición engañosa. Reduce profundidad, niveles o detalle, separa caras casi coincidentes o ajusta la línea de vista. El modelo permanece guardable y editable.
+- No hay transparencia óptica, comprobación de choques ni certificación de detalles. Etiquetas y cotas siguen siendo básicas y pueden solaparse. Las cantidades del modelo no cambian por activar líneas ocultas. No es un plano ejecutivo ni un cálculo estructural certificado.
+
+### Validación y publicación
+
+`npm run build:hostinger` y `npm test`: **135 pruebas**. Once pruebas nuevas comprueban ocultación parcial/total entre sólidos a distintas profundidades; cruces de profundidad entre caras inclinadas; dirección, ancho/profundidad y tapas de recorte; vanos y paneles abiertos/cerrados; patrones de muros compuestos; huecos de losa, niveles y pendientes; capas ocultas y filtros; empates estables; escaleras/rampas/cubiertas y aristas; compatibilidad/instantáneas de historial; coincidencia de caminos entre vista y LAYOUT; exportación y avisos de límite. Se actualiza la prueba de la antigua leyenda, que ya no debe afirmar ausencia de oclusión.
+
+La prueba de rendimiento usa 60 sólidos sencillos separados, exige menos de 50000 unidades de trabajo y un margen de cinco segundos para detectar regresiones grandes; el tiempo medido localmente es de decenas de milisegundos para ese caso. No es una garantía para cualquier modelo ni un benchmark de GPU. El caso que supera el límite de entrada se rechaza con aviso en menos de un segundo en la máquina de prueba. Revisión Edge/Playwright de oclusión, opción de ocultas y Deshacer/Rehacer real, dirección/profundidad, patrones, mismos caminos de vista previa y LAYOUT, actualización tras editar el modelo, SVG/PDF, escala y reapertura JSON, sin errores JavaScript de página.
+
+El script autenticado de MySQL conserva además una vista con `hiddenLines: dashed` y su vínculo a LAYOUT al guardar/restaurar revisiones. Tras subir el commit se contrasta **versión, commit y hash** de `/version.json` y `/api/health` en **https://stately-beige-shark-17.hostingersite.com/**; el Site existente se publica por separado con el mismo código y sus permisos actuales. No conectar ni modificar `betaulountasociados.com` ni sus DNS.
