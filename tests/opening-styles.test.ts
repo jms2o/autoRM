@@ -1,3 +1,4 @@
+import {sheetSvg} from '../src/sheetSvg';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createElement} from 'react';
@@ -71,7 +72,7 @@ test('compound joined walls retain every skin void and net quantities when produ
 
 test('schedule groups product marks with actual sizes, follows style/material changes and independently selects levels',()=>{
  const p=fixture();p.entities.push({...opening(p),id:'d2',t:.4});p.levels.push({id:'up',name:'PA',height:3,elevation:3});p.entities.push({...wall,id:'upper',levelId:'up'},{...door,id:'upper-door',wallId:'upper',levelId:'up',tag:'P-PA'});const rows=openingRows(p,'ground');assert.equal(rows.find(r=>r.type==='door')!.count,2);assert.ok(rows.every(r=>r.identifier&&r.style&&r.material));const sheet=newSheet(p,'ground');sheet.marks=[{id:'note',type:'text',x:15,y:190,text:'Anotación conservada',size:4}];sheet.openingSchedule={enabled:true,x:280,y:15,levelId:'up'};p.sheets=[sheet];assert.equal(schedulePage(p,sheet).items.length,1);assert.equal(schedulePage(p,sheet).items[0].row.identifier,'P-PA');assert.ok(projectSchema.safeParse(p).success);
- const svg=renderToStaticMarkup(createElement(PaperOpeningSchedule,{project:p,sheet,w:420,h:297}));assert.match(svg,/P-PA/);assert.match(svg,/PA/);assert.ok(!svg.includes('Madera'));const layout=renderToStaticMarkup(createElement(LayoutEditor,{project:p,sheet,update:()=>{},remove:()=>{}}));assert.match(layout,/Anotación conservada/);assert.equal(projectSchema.safeParse({...p,sheets:[{...sheet,openingSchedule:{...sheet.openingSchedule,levelId:'missing'}}]}).success,false);
+ const svg=renderToStaticMarkup(createElement(PaperOpeningSchedule,{project:p,sheet,w:420,h:297}));assert.match(svg,/P-PA/);assert.match(svg,/PA/);assert.ok(!svg.includes('Madera'));const layout=sheetSvg(p,sheet);assert.match(layout,/Anotación conservada/);assert.equal(projectSchema.safeParse({...p,sheets:[{...sheet,openingSchedule:{...sheet.openingSchedule,levelId:'missing'}}]}).success,false);
  const changed=saveOpeningStyle(p,{...p.openingStyles![0],name:'Roble nuevo',panels:{...p.openingStyles![0].panels,material:{name:'Roble',color:'#aa7755'}}});assert.ok(openingRows(changed,'ground').some(r=>r.style==='Roble nuevo'&&r.material.includes('Roble')));assert.equal(openingRows(p,'ground').some(r=>r.material.includes('Roble')),false);assert.deepEqual(projectSchema.parse(JSON.parse(JSON.stringify(p))).sheets,p.sheets);
 });
 

@@ -26,5 +26,5 @@ test('cajetín, tabla y cota de papel sobreviven validación y serialización',(
  assert.equal(restored.sheets?.[0].openingSchedule?.enabled,true);
  assert.equal(paperDimensionLabel(modelDimension,sheet),`${(100*sheet.viewport.scale/1000).toFixed(2)} m`);
  assert.equal(paperDimensionLabel(paperDimension,sheet),'100.0 mm');
- assert.equal(projectSchema.safeParse({...project,sheets:[{...sheet,openingSchedule:{enabled:true,x:400,y:20}}]}).success,false);
+ assert.equal(projectSchema.safeParse({...project,sheets:[{...sheet,orientation:undefined,margins:undefined,openingSchedule:{enabled:true,x:400,y:20}}]}).success,false);
 });

@@ -1,3 +1,4 @@
+import {sheetSvg} from '../src/sheetSvg';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import test from 'node:test';
@@ -72,6 +73,6 @@ test('material budget uses net cubic metres, factor and waste, with no duplicate
 test('plan, section, facade, layout and SVG keep appearance and update after style changes; DXF emits layer boundaries',()=>{
  const p=fixture(),v={...newDerivedView(p),a:{x:3,y:-1},b:{x:3,y:1},depth:4};p.views=[v];const cut=deriveView(p,v).shapes.filter(s=>s.kind==='wall');assert.equal(cut.length,2);near(cut.reduce((n,s)=>n+area(s.cut),0),.18*3);assert.ok(cut.every(s=>s.material&&s.color));
  assert.ok(deriveView(p,{...v,kind:'elevation'}).shapes.every(s=>!s.cut.length));const svg=svgDrawing(p,'ground');assert.match(svg,/data-wall-material="Aplanado"/);assert.match(svg,/#bf8264/);assert.match(svg,/patternTransform/);assert.match(svgDerivedView(p,v),/data-material="Mampostería"/);
- const sheet=newSheet(p,'ground');sheet.viewport=viewportForView(p,v,sheet.viewport);p.sheets=[sheet];assert.match(renderToStaticMarkup(createElement(LayoutEditor,{project:p,sheet,update:()=>{},remove:()=>{}})),/data-material="Mampostería"/);const changed=saveWallStyle(p,{...p.wallStyles![0],layers:p.wallStyles![0].layers.map(l=>({...l,thickness:l.thickness*2}))});near(deriveView(changed,v).shapes.filter(s=>s.kind==='wall').reduce((n,s)=>n+area(s.cut),0),.36*3);assert.notEqual(svgDrawing(changed,'ground'),svg);
+ const sheet=newSheet(p,'ground');sheet.viewport=viewportForView(p,v,sheet.viewport);p.sheets=[sheet];assert.match(sheetSvg(p,sheet),/data-material="Mampostería"/);const changed=saveWallStyle(p,{...p.wallStyles![0],layers:p.wallStyles![0].layers.map(l=>({...l,thickness:l.thickness*2}))});near(deriveView(changed,v).shapes.filter(s=>s.kind==='wall').reduce((n,s)=>n+area(s.cut),0),.36*3);assert.notEqual(svgDrawing(changed,'ground'),svg);
  const dxf=toDxf(p,'ground');assert.match(dxf,/Mamposteria/);assert.match(dxf,/LINE/);assert.ok(!dxf.includes('NaN'));assert.ok(!dxf.includes('WALLSTYLE'));
 });

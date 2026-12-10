@@ -1,3 +1,4 @@
+import {dimensionLabel} from './documentation';
 import {regionRings} from './polygons';
 import type {Entity,Point,Project,Sheet} from './model';
 import {footprint} from './construction';
@@ -36,13 +37,14 @@ export function pickModelAnchor(paper:Point,v:Sheet['viewport'],anchors:ModelAnc
  return best??{point:paperToModel(paper,v)};
 }
 export function resolvePaperDimension(mark:PaperDimension,sheet:Sheet,project?:Project,index?:AnchorIndex){
+ const style=project?.dimensionStyles?.find(s=>s.id===(mark.annotationStyleId||sheet.dimensionStyleId));
  const v=mark.viewportIndex===undefined?undefined:sheetViewports(sheet)[mark.viewportIndex];
- if(!mark.modelPoints){const length=Math.hypot(mark.x2-mark.x,mark.y2-mark.y);return {...mark,label:v?`${(length*v.scale/1000).toFixed(2)} m`:`${length.toFixed(1)} mm`,broken:false};}
+ if(!mark.modelPoints){const length=Math.hypot(mark.x2-mark.x,mark.y2-mark.y);return {...mark,label:style?dimensionLabel(length*(v?v.scale:1)/1000,style):v?`${(length*v.scale/1000).toFixed(2)} m`:`${length.toFixed(1)} mm`,broken:false};}
  let broken=!v||!project||!!v.viewId;
  const anchors=index??(project?modelAnchorIndex(project):new Map());
  const resolve=(a:ModelAnchor)=>{if(a.invalidated){broken=true;return a.point;}if(!a.objectId)return a.point;const object=anchors.get(a.objectId),live=object?.levelId===v?.levelId?(a.ringIndex===undefined?object?.points[a.pointIndex!]:object?.rings?.[a.ringIndex]?.[a.pointIndex!]):undefined;if(!live)broken=true;return live??a.point;};
  const a=resolve(mark.modelPoints.a),b=resolve(mark.modelPoints.b),pa=v?modelToPaper(a,v):{x:mark.x,y:mark.y},pb=v?modelToPaper(b,v):{x:mark.x2,y:mark.y2},length=distance(a,b);
- return {...mark,x:pa.x,y:pa.y,x2:pb.x,y2:pb.y,broken,label:broken?'REF. PERDIDA':length<.001?'PUNTOS COINCIDENTES':`${length.toFixed(2)} m`};
+ return {...mark,x:pa.x,y:pa.y,x2:pb.x,y2:pb.y,broken,label:broken?'REF. PERDIDA':length<.001?'PUNTOS COINCIDENTES':style?dimensionLabel(length,style):`${length.toFixed(2)} m`};
 }
 export function removeSheetViewport(sheet:Sheet,index:number):Sheet{
  if(index<1||index>=sheetViewports(sheet).length)throw Error('No se puede quitar esta ventana.');

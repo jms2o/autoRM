@@ -1,3 +1,4 @@
+import {plotStyleSchema,textStyleSchema,dimensionStyleSchema} from './documentationSchema';
 import {openingStyleSchema,openingFit} from './openingStyleSchema';
 import { z } from 'zod';
 import {componentSchema,costRowSchema} from './constructionSchema';
@@ -19,13 +20,13 @@ const primitiveSchemas=[
  z.object({...base,...stroke,type:z.literal('arc'),center:pointSchema,radius:z.number().min(.001).max(10000),startAngle:z.number().finite().min(-360).max(360),sweep:z.number().finite().min(-359.9999).max(359.9999).refine(n=>Math.abs(n)>=.001,'El arco necesita un ángulo distinto de cero.')}),
  z.object({...base,...stroke,type:z.literal('polyline'),points:z.array(pointSchema).min(2).max(256),closed:z.boolean()}),
  z.object({...base,type:z.literal('hatch'),points:z.array(pointSchema).min(3).max(256),pattern:z.enum(['diagonal','cross','solid']),spacing:z.number().min(.02).max(20),angle:z.number().finite().min(-360).max(360)}),
- z.object({...base,type:z.literal('text'),at:pointSchema,text:z.string().min(1).max(500),size:z.number().min(.05).max(10)})
+ z.object({...base,annotationStyleId:id.optional(),type:z.literal('text'),at:pointSchema,text:z.string().min(1).max(500),size:z.number().min(.05).max(10)})
 ] as const;
 export const primitiveSchema=z.discriminatedUnion('type',primitiveSchemas);
 export const entitySchema=z.discriminatedUnion('type',[
  ...primitiveSchemas,
  z.object({...base,type:z.literal('wall'),...segment,thickness:z.number().min(.05).max(2),height:z.number().min(.1).max(30),styleId:id.optional(),styleFlipped:z.boolean().optional()}),
- z.object({...base,type:z.literal('dimension'),...segment,offset:z.number().min(-100).max(100),targetId:id.optional()}),
+ z.object({...base,annotationStyleId:id.optional(),type:z.literal('dimension'),...segment,offset:z.number().min(-100).max(100),targetId:id.optional()}),
  z.object({...base,type:z.literal('room'),...segment,name:z.string().min(1).max(120)}),
  z.object({...base,...region,type:z.literal('polygonRoom')}),
  z.object({...base,...region,type:z.literal('polygonSlab'),thickness:z.number().finite().min(.02).max(5)}),
@@ -37,13 +38,14 @@ const modelAnchorSchema=z.object({point:pointSchema,objectId:id.optional(),point
 const paperMarkSchema=z.discriminatedUnion('type',[
  z.object({id,type:z.literal('line'),x:coord,y:coord,x2:coord,y2:coord}),
  z.object({id,type:z.literal('rect'),x:coord,y:coord,x2:coord,y2:coord}),
- z.object({id,type:z.literal('text'),x:coord,y:coord,text:z.string().min(1).max(500),size:z.number().min(1).max(30)}),
- z.object({id,type:z.literal('dimension'),x:coord,y:coord,x2:coord,y2:coord,offset:z.number().min(-50).max(50),viewportIndex:z.number().int().min(0).max(7).optional(),modelPoints:z.object({a:modelAnchorSchema,b:modelAnchorSchema}).optional()})
+ z.object({id,annotationStyleId:id.optional(),type:z.literal('text'),x:coord,y:coord,text:z.string().min(1).max(500),size:z.number().min(1).max(30)}),
+ z.object({id,annotationStyleId:id.optional(),type:z.literal('dimension'),x:coord,y:coord,x2:coord,y2:coord,offset:z.number().min(-50).max(50),viewportIndex:z.number().int().min(0).max(7).optional(),modelPoints:z.object({a:modelAnchorSchema,b:modelAnchorSchema}).optional()})
 ]);
 export const derivedViewSchema=z.object({id,hiddenLines:z.enum(['suppress','dashed']).optional(),name:z.string().trim().min(1).max(80),a:pointSchema,b:pointSchema,kind:z.enum(['section','elevation']),direction:z.enum(['left','right']),depth:z.number().finite().min(.01).max(10000),scale:z.number().finite().min(1).max(5000),showLabels:z.boolean(),showLevels:z.boolean(),showMarker:z.boolean(),levelIds:z.array(id).min(1).max(100).optional()});
-const viewportSchema=z.object({x:z.number().min(0).max(420),y:z.number().min(0).max(297),w:z.number().min(10).max(420),h:z.number().min(10).max(297),scale:z.number().min(1).max(5000),centerX:coord,centerY:coord,levelId:id,viewId:id.optional()});
-export const sheetSchema=z.object({id,name:z.string().min(1).max(80),paper:z.enum(['A3','A4']),viewport:viewportSchema,extraViewports:z.array(viewportSchema).max(7).optional(),marks:z.array(paperMarkSchema).max(2000),titleBlock:z.object({enabled:z.boolean(),projectName:z.string().max(120),client:z.string().max(120),author:z.string().max(120),revision:z.string().max(40),date:z.string().max(40)}).optional(),openingSchedule:z.object({levelId:id.optional(),page:z.number().int().min(0).max(20000).optional(),enabled:z.boolean(),x:z.number().min(0).max(420),y:z.number().min(0).max(297)}).optional()});
+const viewportSchema=z.object({x:z.number().finite().min(0).max(2000),y:z.number().finite().min(0).max(2000),w:z.number().finite().min(10).max(2000),h:z.number().finite().min(10).max(2000),scale:z.number().min(1).max(5000),centerX:coord,centerY:coord,levelId:id,viewId:id.optional()});
+export const sheetSchema=z.object({id,name:z.string().min(1).max(80),paper:z.enum(['A3','A4']),orientation:z.enum(['landscape','portrait']).optional(),margins:z.object({top:z.number().finite().min(0).max(100),right:z.number().finite().min(0).max(100),bottom:z.number().finite().min(0).max(100),left:z.number().finite().min(0).max(100)}).optional(),plotStyleId:id.optional(),textStyleId:id.optional(),dimensionStyleId:id.optional(),viewport:viewportSchema,extraViewports:z.array(viewportSchema).max(7).optional(),marks:z.array(paperMarkSchema).max(2000),titleBlock:z.object({template:z.enum(['classic','compact','technical']).optional(),enabled:z.boolean(),projectName:z.string().max(120),client:z.string().max(120),author:z.string().max(120),revision:z.string().max(40),date:z.string().max(40)}).optional(),openingSchedule:z.object({levelId:id.optional(),page:z.number().int().min(0).max(20000).optional(),enabled:z.boolean(),x:z.number().finite().min(0).max(2000),y:z.number().finite().min(0).max(2000)}).optional()});
 export const projectSchema=z.object({
+ plotStyles:z.array(plotStyleSchema).max(100).optional(),textStyles:z.array(textStyleSchema).max(100).optional(),dimensionStyles:z.array(dimensionStyleSchema).max(100).optional(),
  openingStyles:z.array(openingStyleSchema).max(100).optional(),
  wallStyles:z.array(wallStyleSchema).max(100).optional(),
  views:z.array(derivedViewSchema).max(50).optional(),
@@ -55,6 +57,11 @@ export const projectSchema=z.object({
  entities:z.array(entitySchema).max(20000),blocks:z.array(blockSchema).max(100).default([]),joinWalls:z.boolean().default(true)
 }).superRefine((p,ctx)=>{
  const fail=(message:string)=>ctx.addIssue({code:'custom',message});
+ for(const list of [p.plotStyles||[],p.textStyles||[],p.dimensionStyles||[]])if(new Set(list.map(s=>s.id)).size!==list.length||new Set(list.map(s=>s.name.toLocaleLowerCase())).size!==list.length)fail('Estilos de documentación duplicados.');
+ const ref=(key:string|undefined,list:{id:string}[]|undefined)=>{if(key&&!list?.some(s=>s.id===key))fail('Referencia a estilo de documentación inexistente.');};
+ for(const style of p.plotStyles||[])for(const rule of style.rules)if(rule.target==='layer'&&!p.layers.some(l=>l.id===rule.key))fail('Regla de trazado con capa inexistente.');
+ for(const e of [...p.entities,...p.blocks.flatMap(b=>b.entities)])if(e.type==='text'||e.type==='dimension')ref(e.annotationStyleId,e.type==='text'?p.textStyles:p.dimensionStyles);
+ for(const s of p.sheets||[]){ref(s.plotStyleId,p.plotStyles);ref(s.textStyleId,p.textStyles);ref(s.dimensionStyleId,p.dimensionStyles);for(const m of s.marks)if(m.type==='text'||m.type==='dimension')ref(m.annotationStyleId,m.type==='text'?p.textStyles:p.dimensionStyles);const short=s.paper==='A3'?297:210,long=s.paper==='A3'?420:297,w=s.orientation==='portrait'?short:long,h=s.orientation==='portrait'?long:short;if(s.margins&&(s.margins.left+s.margins.right>=w||s.margins.top+s.margins.bottom>=h))fail('Los márgenes no dejan área imprimible.');}
  const openingStyles=p.openingStyles||[];if(new Set(openingStyles.map(s=>s.id)).size!==openingStyles.length||new Set(openingStyles.map(s=>s.name.toLocaleLowerCase())).size!==openingStyles.length)fail('Estilos de aberturas con IDs o nombres duplicados.');
  for(const o of p.entities)if((o.type==='door'||o.type==='window')&&o.styleId){const s=openingStyles.find(s=>s.id===o.styleId);if(!s)fail('Vano con estilo inexistente.');else if(s.kind!==o.type)fail('Tipo de estilo incompatible con el vano.');else {const error=openingFit(s,o);if(error)fail(error);}}
  for(const sheet of p.sheets||[])if(sheet.openingSchedule?.levelId&&!p.levels.some(l=>l.id===sheet.openingSchedule?.levelId))fail('Tabla con nivel inexistente.');
@@ -69,7 +76,7 @@ export const projectSchema=z.object({
  for(const sheet of p.sheets||[])for(const m of sheet.marks)if(m.type==='dimension'&&m.modelPoints&&(m.viewportIndex===undefined||m.viewportIndex>=(1+(sheet.extraViewports?.length||0))))fail('Cota vinculada sin ventana válida.');
  for(const c of p.components||[])if(!p.levels.some(l=>l.id===c.levelId))fail('Elemento constructivo sin nivel.');
  for(const group of [p.components||[],p.costRows||[]])if(new Set(group.map(e=>e.id)).size!==group.length)fail('Identificadores duplicados.');
- for(const sheet of p.sheets||[]){const w=sheet.paper==='A3'?420:297,h=sheet.paper==='A3'?297:210;for(const v of [sheet.viewport,...(sheet.extraViewports||[])]){if(v.x+v.w>w+.001||v.y+v.h>h+.001)fail('Ventana fuera del papel.');if(!p.levels.some(l=>l.id===v.levelId))fail('Ventana con nivel inexistente.');}if(sheet.openingSchedule?.enabled&&(sheet.openingSchedule.x+115>w||sheet.openingSchedule.y+15>h))fail('Tabla fuera del papel.');if(new Set(sheet.marks.map(m=>m.id)).size!==sheet.marks.length)fail('Anotaciones de papel duplicadas.');}
+ for(const sheet of p.sheets||[]){const short=sheet.paper==='A3'?297:210,long=sheet.paper==='A3'?420:297,w=sheet.orientation==='portrait'?short:long,h=sheet.orientation==='portrait'?long:short;for(const v of [sheet.viewport,...(sheet.extraViewports||[])]){if(!sheet.orientation&&!sheet.margins&&(v.x+v.w>w+.001||v.y+v.h>h+.001))fail('Ventana fuera del papel.');if(!p.levels.some(l=>l.id===v.levelId))fail('Ventana con nivel inexistente.');}if(!sheet.orientation&&!sheet.margins&&sheet.openingSchedule?.enabled&&(sheet.openingSchedule.x+115>w||sheet.openingSchedule.y+15>h))fail('Tabla fuera del papel.');if(new Set(sheet.marks.map(m=>m.id)).size!==sheet.marks.length)fail('Anotaciones de papel duplicadas.');}
  if(new Set((p.sheets||[]).map(s=>s.id)).size!==(p.sheets||[]).length)fail('Identificadores de hojas duplicados.');
  for(const group of [p.entities,p.layers,p.levels,p.blocks]) if(new Set(group.map(e=>e.id)).size!==group.length) fail('Identificadores duplicados.');
  if(new Set(p.blocks.map(b=>b.name.toLocaleLowerCase())).size!==p.blocks.length)fail('Nombres de bloques duplicados.');

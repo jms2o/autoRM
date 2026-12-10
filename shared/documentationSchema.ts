@@ -1,0 +1,12 @@
+import {z} from 'zod';
+const id=z.string().min(1).max(80),name=z.string().trim().min(1).max(80),mm=z.number().finite().min(.05).max(5),color=z.string().regex(/^#[0-9a-fA-F]{6}$/);
+export const plotCategories=['wall','opening','slab','structure','furniture','annotation','drawing','cut','visible','hidden','table','title'] as const;
+export const plotRuleSchema=z.object({target:z.enum(['default','layer','category']),key:z.string().max(80),widthMm:mm,color,pattern:z.enum(['continuous','dashed','dotted','dashdot'])});
+export const plotStyleSchema=z.object({id,name,monochrome:z.boolean(),rules:z.array(plotRuleSchema).min(1).max(150)}).superRefine((s,c)=>{const keys=s.rules.map(r=>r.target+':'+r.key);if(new Set(keys).size!==keys.length)c.addIssue({code:'custom',message:'Reglas de trazado duplicadas.'});if(s.rules.some(r=>r.target==='default'&&r.key!==''||r.target==='category'&&!plotCategories.includes(r.key as typeof plotCategories[number])))c.addIssue({code:'custom',message:'Categoría o regla predeterminada inválida.'});});
+const format=z.string().min(1).max(120).refine(s=>s.includes('{value}')&&!s.replaceAll('{value}','').replaceAll('{unit}','').match(/[{}]/),'Usa {value} y, opcionalmente, {unit}.');
+export const textStyleSchema=z.object({id,name,heightMm:z.number().finite().min(1).max(30),color,format});
+export const dimensionStyleSchema=z.object({id,name,heightMm:z.number().finite().min(1).max(15),unit:z.enum(['m','cm','mm']),precision:z.number().int().min(0).max(6),arrow:z.enum(['tick','dot','closed']),arrowMm:z.number().finite().min(.3).max(8),extensionMm:z.number().finite().min(0).max(10),gapMm:z.number().finite().min(0).max(10),color,format});
+export type PlotStyle=z.infer<typeof plotStyleSchema>;
+export type TextStyle=z.infer<typeof textStyleSchema>;
+export type DimensionStyle=z.infer<typeof dimensionStyleSchema>;
+export const plotCategoryNames:Record<typeof plotCategories[number],string>={wall:'Muros',opening:'Aberturas',slab:'Losas / espacios',structure:'Construcción',furniture:'Mobiliario',annotation:'Cotas / textos',drawing:'Dibujo',cut:'Material cortado',visible:'Contorno visible',hidden:'Línea oculta',table:'Tablas',title:'Cajetín'};

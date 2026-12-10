@@ -1,3 +1,4 @@
+import {sheetSvg} from '../src/sheetSvg';
 import {execFileSync} from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -62,7 +63,7 @@ test('stairs, inclined ramp and roof features survive coplanar cancellation with
 
 test('per-view hidden mode persists optionally, supports snapshots and produces matching preview/layout/export paths',()=>{
  const p=newProject();p.components=[box('near',5,2),box('far',5,5,4)];const v=view(p);delete v.hiddenLines;p.views=[v];assert.ok(projectSchema.safeParse(p).success);const next={...p,views:[{...v,hiddenLines:'dashed' as const}]};const before=JSON.stringify(p),restored=projectSchema.parse(JSON.parse(JSON.stringify(next)));assert.equal(restored.views![0].hiddenLines,'dashed');assert.equal(JSON.stringify(p),before);assert.equal(projectSchema.safeParse({...p,views:[{...v,hiddenLines:'xray'}]}).success,false);
- const normal=svgDerivedView(p,v),dashed=svgDerivedView(next,next.views[0]);assert.ok(!normal.includes('data-hidden='));assert.match(dashed,/data-hidden="far"/);assert.match(dashed,/stroke-dasharray=/);const sheet=newSheet(next,'ground');sheet.viewport.viewId=v.id;next.sheets=[sheet];const layout=renderToStaticMarkup(createElement(LayoutEditor,{project:next,sheet,update:()=>{},remove:()=>{}}));const visible=deriveView(next,next.views[0]).shapes.find(s=>s.id==='far')!.visibleEdges;assert.ok(visible.length);assert.match(layout,/data-hidden="far"/);const path=(svg:string)=>svg.match(/data-visible="far" d="([^"]*)"/)![1];assert.equal(path(dashed),path(layout));p.components[0].x=20;assert.notEqual(path(svgDerivedView(p,v)),path(normal));
+ const normal=svgDerivedView(p,v),dashed=svgDerivedView(next,next.views[0]);assert.ok(!normal.includes('data-hidden='));assert.match(dashed,/data-hidden="far"/);assert.match(dashed,/stroke-dasharray=/);const sheet=newSheet(next,'ground');sheet.viewport.viewId=v.id;next.sheets=[sheet];const layout=sheetSvg(next,sheet);const visible=deriveView(next,next.views[0]).shapes.find(s=>s.id==='far')!.visibleEdges;assert.ok(visible.length);assert.match(layout,/data-hidden="far"/);const path=(svg:string)=>svg.match(/data-visible="far"[^>]* d="([^"]*)"/)![1];assert.equal(path(dashed),path(layout));p.components[0].x=20;assert.notEqual(path(svgDerivedView(p,v)),path(normal));
 });
 
 test('complexity fallback suppresses unverified geometry and includes a persistent exported warning',()=>{
