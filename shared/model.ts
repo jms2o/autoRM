@@ -1,10 +1,10 @@
 import {openingStyleSchema,openingFit} from './openingStyleSchema';
 import { z } from 'zod';
-import {componentSchema,costRowSchema} from './construction';
+import {componentSchema,costRowSchema} from './constructionSchema';
 import {validPolygon,hatchStrokes} from './shapeMath';
 import {expandBlock} from './drawing';
 import {regionError} from './polygons';
-import {wallStyleSchema,styleThickness} from './wallStyles';
+import {wallStyleSchema,styleThickness} from './wallStyleSchema';
 
 const coord=z.number().finite().min(-100000).max(100000);
 export const pointSchema=z.object({x:coord,y:coord});

@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {performance} from 'node:perf_hooks';
@@ -74,4 +75,8 @@ test('spatially separated solids keep bounded work and interactive-sized geometr
 
 test('mixed inclined solids against a compound facade avoid fragmentation from disjoint clipping polygons',()=>{
  let p=newProject();p.components=[box('near',5,2),box('far',5,5,4),{...box('stair',15,4,3,2),kind:'stair',steps:12,depth:5,angle:25},{...box('ramp',21,4,3,1),kind:'ramp',depth:5,angle:30,thickness:.2},{...box('roof',27,4,3,2),kind:'roof',depth:5,angle:20,thickness:.2,roofStyle:'gable'}];p.entities=[{...wall,a:{x:10,y:8},b:{x:29,y:8}}];const s=newWallStyle();p=assignWallStyle(saveWallStyle(p,s),['wall'],s.id);const result=deriveView(p,{...view(p),b:{x:30,y:0}});assert.equal(result.warning,undefined);assert.ok(result.stats.work<100000);near(area(result.shapes.find(s=>s.id==='far')!.projected),6);assert.ok(result.shapes.some(s=>s.material==='Aplanado'&&s.projected.length));
+});
+
+test('derived geometry can initialize first in a fresh native ESM process without schema cycles',()=>{
+ const result=execFileSync(process.execPath,['--import','tsx','--input-type=module','-e',"await import('./shared/derivedViews.ts');const {projectSchema,newProject}=await import('./shared/model.ts');if(!projectSchema.safeParse(newProject()).success)process.exit(1);console.log('initialized');"],{encoding:'utf8',timeout:15000});assert.equal(result.trim(),'initialized');
 });
