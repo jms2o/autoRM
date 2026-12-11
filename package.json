@@ -1,6 +1,6 @@
 {
   "name": "autorm",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -18,7 +18,11 @@
     "postinstall": "npm run build",
     "test:publication": "node scripts/verify-publication.mjs",
     "test:dxf": "node scripts/verify-dxf.mjs",
-    "test:dxf:files": "node --import tsx scripts/verify-dxf-files.ts"
+    "test:dxf:files": "node --import tsx scripts/verify-dxf-files.ts",
+    "test:ifc": "node scripts/verify-ifc.mjs",
+    "test:ifc:files": "node --import tsx scripts/verify-ifc-files.ts",
+    "test:ifc:validate": "npm run test:ifc:files && python scripts/verify-ifc.py",
+    "test:ifc:viewer": "node scripts/verify-ifc-viewer.mjs"
   },
   "dependencies": {
     "@types/express": "5.0.6",
@@ -45,7 +49,8 @@
   },
   "devDependencies": {
     "playwright-core": "1.65.2",
-    "tsx": "4.22.1"
+    "tsx": "4.22.1",
+    "web-ifc": "0.0.81"
   },
   "overrides": {
     "rollup": "4.62.4"

@@ -1,6 +1,6 @@
 # Trazo Studio
 
-**Estado actual: v0.18.** Intercambio DXF de texto 2D, destino AutoCAD 2007 AC1021, con revisión de pérdidas antes de aplicar o descargar. Conserva las funciones anteriores; las secciones por versión documentan su evolución y límites.
+**Estado actual: v0.19.** Primera exportación IFC de arquitectura, IFC4 ADD2 TC1, con informe previo de objetos, propiedades, materiales, geometría y límites. Conserva las funciones anteriores; las secciones por versión documentan su evolución y límites.
 
 Editor arquitectónico web, primera entrega funcional. **No es AutoCAD ni ofrece equivalencia completa con AutoCAD Architecture/MEP.**
 
@@ -58,7 +58,7 @@ El ajuste a referencias incluye intersecciones línea/línea y línea/círculo y
 - Las cantidades son estimaciones geométricas. El resumen lateral conserva sus sumas por objeto; Presupuesto calcula uniones por nivel y materiales netos como se describe en las entregas posteriores. No son cálculos estructurales.
 - El área corresponde a rectángulos dibujados manualmente; no detecta recintos cerrados.
 - Los espacios rectangulares conservan su piso visual implícito. Las losas editables rectangulares y poligonales tienen el alcance descrito en v0.5 y v0.11.
-- No hay DWG, IFC, MEP, restricciones paramétricas generales ni cálculo estructural. La importación DXF, los objetos de arquitectura y las vistas verticales tienen el alcance descrito en las entregas posteriores.
+- No hay apertura DWG, importación IFC, MEP, restricciones paramétricas generales ni cálculo estructural. La primera exportación IFC tiene el alcance de v0.19. La importación DXF, los objetos de arquitectura y las vistas verticales tienen el alcance descrito en las entregas posteriores.
 - No hay colaboración en tiempo real. Borrar los datos del navegador elimina el guardado local; exporta copias.
 - La vista 3D requiere WebGL. El trabajo detallado se recomienda en escritorio.
 
@@ -543,3 +543,47 @@ Límites de protección: archivo de texto hasta 8 MB/500000 líneas, hasta 10000
 - `tests/fixtures/dxf/sources.json` fija URL y SHA-256 de dos muestras externas del repositorio LibreCAD, con comentarios de productor libdxfrw y licencia incluida. `alg1` recupera 4 entidades, sin omisiones; `dim_sample` recupera 30 y omite 2 LEADER, con pérdidas en textos y cotas gráficas. Se añade un archivo generado por ezdxf, biblioteca externa, con unidades mm, bloques y casos 3D/SPLINE omitidos; **no se presenta ese archivo como prueba de un CAD externo**. Este corpus limitado no demuestra compatibilidad general con LibreCAD o AutoCAD.
 
 Para acercarse a un intercambio CAD más completo faltan más archivos de productores externos, espacio papel/ventanas DXF, cotas nativas asociativas, patrones y fuentes complejos, bloques anidados editables, elipses/splines/sombreados, atributos vinculados y preservación de metadatos. El soporte DWG/IFC requiere otro alcance e implementación.
+
+
+## v0.19 — Primera exportación IFC de arquitectura
+
+### Esquema y alcance del intercambio
+
+**IFC4 ADD2 TC1 (4.0.2.1), archivo IFC-SPF ISO 10303-21, `FILE_SCHEMA(('IFC4'))`.** Se eligió este esquema porque IfcOpenShell 0.9.0.post1 permite leerlo, generar su geometría y validar atributos, referencias, cardinalidades y reglas EXPRESS, y web-ifc 0.0.81 permite una lectura y revisión visual independiente. No se declara cumplimiento de una MVD de Reference View/Design Transfer ni certificación buildingSMART. Referencias: [IFC4 ADD2 TC1](https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/), [huecos y relaciones de sustracción](https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/schema/ifcproductextension/lexical/ifcopeningelement.htm), [relaciones de relleno](https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/schema/ifcproductextension/lexical/ifcrelfillselement.htm), [validación IfcOpenShell](https://docs.ifcopenshell.org/autoapi/ifcopenshell/validate/index.html).
+
+Desde **Exportar → Arquitectura IFC**, elige todos los niveles o el activo y revisa el informe antes de descargar. Cada objeto tiene ID de origen, nivel, entidad IFC, geometría, propiedades con sus valores, estado completo/parcial/omitido y motivos. Incluye todas las capas de esos niveles, aunque estén ocultas: la visibilidad de dibujo no elimina arquitectura del intercambio. El análisis y archivo se calculan en un trabajador separado; se puede cancelar, y el modelo no se modifica. Cambiar el alcance o modelo invalida la revisión anterior. La descarga y el informe JSON no agregan operaciones al historial. El último informe queda separado del plano en almacenamiento local.
+
+El archivo contiene `IfcProject`, `IfcBuilding` y `IfcBuildingStorey`, agregaciones espaciales, ubicaciones relativas por nivel y unidades SI **metros, m², m³ y radianes**. Las preferencias DXF de mm/pulgadas no cambian estas unidades. La elevación del nivel se aplica una sola vez. Las coordenadas son locales del proyecto, sin georreferenciación o sitio inventado. Los GlobalId son deterministas para el mismo proyecto y objeto; importar JSON como una nueva copia crea otra identidad de proyecto, como en entregas anteriores.
+
+| Origen Trazo | Entidad y representación IFC | Materiales y límites |
+| --- | --- | --- |
+| Muros rectos de una o varias capas | `IfcWall`, perfiles nominales extruidos a la altura del muro, posición/giro por su eje | Estilos compuestos: capas ordenadas, nombre, material y espesor mediante `IfcMaterialLayerSetUsage`; inversión de capas respetada. Color por sólido. Muro antiguo sin material explícito: sin asociación inventada. |
+| Puertas y ventanas con estilo | `IfcDoor` / `IfcWindow`, marcos y paneles tessellados en su **pose actual** | Materiales de marco/panel como constituyentes; colores y transparencia visual de vidrio. Dimensiones, antepecho, estilo, mano, lado y apertura conservados como datos de origen; no se adivina equivalencia con enums IFC de operación/partición. |
+| Puertas/ventanas antiguas sin estilo | Entidad de producto con dimensiones y relación al hueco, **sin cuerpo 3D** | No se inventan espesores, marco, hojas o materiales a partir de los símbolos genéricos. El informe lo marca parcial. |
+| Losa rectangular / poligonal | `IfcSlab`, perfil extruido con elevación y espesor reales | Los huecos interiores se conservan mediante `IfcArbitraryProfileDefWithVoids`; no se rellenan con triángulos. No hay material explícito en estos objetos: sin asociación supuesta. |
+| Espacio rectangular / poligonal | `IfcSpace`, perfil y perforaciones, agregado al nivel | Volumen con altura **tomada del nivel**, declarado parcial y registrado en propiedades. No es detección automática de recintos ni superficie de suelo construida. Sin `IfcRelSpaceBoundary`. |
+| Escalera recta | `IfcStair`, sólido de perfil escalonado de todo el tramo | Conserva dimensiones, cantidad de peldaños, giro y elevación. Sin barandales, descansos adicionales ni despiece no modelado. |
+| Rampa recta | `IfcRamp`, extrusión de su perfil inclinado | Conserva geometría y espesor vertical del modelo. No certifica pendientes ni accesibilidad. |
+| Cubierta de una/dos aguas | `IfcRoof`, uno/dos perfiles inclinados extruidos | Conserva pendiente geométrica y espesor vertical. Sin estructura, encuentros o detalles no modelados. |
+
+Cada puerta/ventana crea un `IfcOpeningElement` con espesor que atraviesa **todas las capas** de su muro, vinculado mediante `IfcRelVoidsElement`, y un relleno mediante `IfcRelFillsElement`. El hueco se ubica relativo al anfitrión, el producto relativo al hueco. Los huecos no se contienen directamente en el nivel. Los lectores deben aplicar la sustracción implícita de la relación; los cuerpos de muro no llevan un segundo recorte duplicado. Las perforaciones de losas se resuelven como anillos del perfil, sin inventar productos de abertura adicionales.
+
+**Límite importante en encuentros:** los muros se exportan individualmente con cuerpos nominales y sus capas, **sin los recortes de uniones L/T/cruz del editor**. Pueden solaparse en encuentros; todos los muros se marcan parciales con este motivo antes de descargar. No se deben usar sus volúmenes IFC como equivalentes a las cantidades netas unidas de Trazo. No se exportan cantidades certificadas ni presupuesto.
+
+Fuera del alcance: columnas, vigas, zapatas y mobiliario; dibujo CAD, bloques, textos, cotas, sombreados y demás anotaciones; hojas y ventanas LAYOUT; bibliotecas paramétricas editables; patrones de material, prestaciones térmicas/acústicas, armados, relaciones analíticas, fases o georreferenciación. Cada objeto fuera del alcance se omite con motivo; **no se sustituye por otra entidad BIM para hacerlo visible**. `Trazo_Export` es un conjunto de propiedades propio con IDs/dimensiones y datos de origen, no un juego de propiedades reglamentarias ni una biblioteca de tipos IFC completa.
+
+**Respaldo editable completo: `.trazo.json`.** Esta entrega no importa IFC ni abre DWG. Los proyectos anteriores conservan su formato y funciones. Exportar no modifica JSON, MySQL, selección ni historial. No es un plano ejecutivo, cálculo estructural o verificación de reglamentos certificados.
+
+### Validación y reproducción local
+
+Las comprobaciones internas de números, referencias, esquema de proyecto y límites se realizan antes de ofrecer el archivo. La interfaz distingue esas comprobaciones de una validación externa de esquema: **el archivo concreto del usuario no se anuncia como validado externamente o conforme**. Que el corpus sintético pase no certifica cualquier archivo, una MVD o todas las herramientas BIM. Si una validación externa falla, ese archivo no debe considerarse conforme; el comando de validación falla y guarda sus mensajes.
+
+- `npm test`: **180 pruebas**, incluidas 10 nuevas de IFC: jerarquía, tipos correctos, metros, IDs, huecos y rellenos, capas/materiales, perfiles perforados, inclinaciones, omisiones y documentos anteriores; cambios de dimensiones, inversión de estilo, preferencias DXF y capas ocultas; límites de objetos, registros y tamaño, caracteres STEP y referencias inválidas. Un modelo de 300 muros tiene una comprobación de tamaño/tiempo razonable, sin usar proyectos reales.
+- `npm run build:hostinger`: comprueba TypeScript y compila cliente/servidor. El visor/lector web-ifc se utiliza **sólo como herramienta de prueba**, no añade importación IFC a la aplicación.
+- `python -m pip install -r scripts/requirements-ifc.txt`, después `npm run test:ifc:validate`: genera cuatro archivos sintéticos (completo, editado, un nivel y vacío). IfcOpenShell 0.9.0.post1 los lee y valida esquema y reglas EXPRESS: **0 errores**. Se genera geometría de cada producto representado y se comparan volúmenes contra dimensiones de origen, vacíos de muros, área neta de losa, niveles, giro y colocación. Tolerancia lineal de revisión **1e-5 m**, tolerancia de volumen `1e-5 × max(1, volumen esperado)` m³; precisión geométrica declarada en IFC **1e-6 m**. Se verifica también que no haya caras horizontales tapando el patio de la losa. Los mensajes se guardan en `tmp/ifc/*.validation.json`.
+- `npm run test:ifc:viewer`: abre el IFC sintético con **web-ifc 0.0.81**, distinto del escritor y de IfcOpenShell, y lo representa en un visor Three.js servido exclusivamente por loopback. Capturas isométrica, vanos, losa perforada y escalera/rampa/cubiertas en `tmp/ifc/`; se inspeccionaron visualmente. El visor no sube archivos a servicios externos. Las capturas por software no son una prueba de rendimiento de GPU.
+- Con `npm run dev` activo: `npm run test:ifc` prueba el informe previo, cancelación, revisión obligatoria al cambiar nivel, descarga IFC/JSON, ausencia de afirmaciones de certificación, historial sin modificaciones y recuperación del proyecto nativo tras recargar. Sólo usa el modelo sintético generado por `test:ifc:files`. Los IFC descargados del navegador se pueden validar con `python scripts/verify-ifc.py tmp/ifc/browser-export.ifc tmp/ifc/browser-ground.ifc`.
+
+Límites del exportador: **5000 objetos** de origen de los niveles elegidos, incluidos los omitidos, **200000 registros** y **16 MB** de IFC; 25 s por análisis cancelable en interfaz, más los límites geométricos vigentes del proyecto. Se rechaza la exportación completa que exceda esos límites; no se entrega un archivo truncado. No se ofrece traslado al origen para un proyecto con coordenadas extremas: conserva coordenadas y requiere revisión en el programa receptor.
+
+Para ampliar este primer intercambio faltan recortes fieles de encuentros entre muros, más tipos constructivos, límites de espacio, bibliotecas de tipos/productos IFC, propiedades normalizadas fiables, georreferenciación, cantidades BIM netas, corpus de interoperabilidad más amplio y validación automatizada de cada archivo entregado. El soporte de importación IFC y DWG sigue fuera de esta entrega.
