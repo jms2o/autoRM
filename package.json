@@ -1,6 +1,6 @@
 {
   "name": "autorm",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -16,7 +16,9 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "check": "tsc --noEmit",
     "postinstall": "npm run build",
-    "test:publication": "node scripts/verify-publication.mjs"
+    "test:publication": "node scripts/verify-publication.mjs",
+    "test:dxf": "node scripts/verify-dxf.mjs",
+    "test:dxf:files": "node --import tsx scripts/verify-dxf-files.ts"
   },
   "dependencies": {
     "@types/express": "5.0.6",

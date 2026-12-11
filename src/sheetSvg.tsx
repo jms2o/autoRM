@@ -14,6 +14,8 @@ export function plotSvg(raw:string,project:Project,sheet:Sheet){
   if(el.nodeType!==1)return;
   const next={...ctx},sourceId=el.getAttribute('data-entity')||el.getAttribute('data-component')||el.getAttribute('data-cut')||el.getAttribute('data-visible')||el.getAttribute('data-hidden')||el.getAttribute('data-projected'),object=sourceId?(objects.get(sourceId)||objects.get(orderedIds.find(id=>sourceId.startsWith(id+'-'))||'')):undefined;
   if(object){next.category=category('type'in object?object.type:object.kind);next.layer='layerId'in object?object.layerId:'';}
+  if(el.hasAttribute('data-layer-id'))next.layer=el.getAttribute('data-layer-id');
+  if(el.hasAttribute('data-entity-kind'))next.category=category(el.getAttribute('data-entity-kind'));
   if(el.hasAttribute('data-plot-kind'))next.category=category(el.getAttribute('data-plot-kind'));
   if(el.hasAttribute('data-wall-material')){next.category='wall';next.layer='';}
   if(el.hasAttribute('data-viewport-scale'))next.unit=Number(el.getAttribute('data-viewport-scale'))/1000;

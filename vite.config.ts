@@ -10,4 +10,4 @@ function versionManifest(){
  let commit:string|null=null;try{commit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();}catch{}
  return JSON.stringify({version:(JSON.parse(readFileSync('package.json','utf8')) as {version:string}).version,commit,sourceHash:hash.digest('hex')});
 }
-export default defineConfig({ plugins:[react(),{name:'trazo-version',generateBundle(){this.emitFile({type:'asset',fileName:'version.json',source:versionManifest()});}}], server:{port:5173,proxy:{'/api':'http://127.0.0.1:3000'}}, build:{chunkSizeWarningLimit:800} });
+export default defineConfig({ plugins:[react(),{name:'trazo-version',generateBundle(){this.emitFile({type:'asset',fileName:'version.json',source:versionManifest()});}}], server:{port:5173,watch:{ignored:['**/tmp/**']},proxy:{'/api':'http://127.0.0.1:3000'}}, build:{chunkSizeWarningLimit:800} });

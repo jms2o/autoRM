@@ -1,3 +1,4 @@
+import {polylineSegments} from './cadCurves';
 import {projectSchema,uid,type Entity,type Point,type Project} from './model';
 import {distance} from './geometry';
 import {degrees} from './shapeMath';
@@ -25,12 +26,13 @@ export function explode(p:Project,ids:string[]){
  const newIds:string[]=[];
  const entities=p.entities.flatMap((e):Entity[]=>{
   if(!ids.includes(e.id))return [e];let pieces:Entity[]=[];
-  if(e.type==='block'){const def=p.blocks.find(b=>b.id===e.blockId);if(!def)throw new Error('Bloque inexistente.');pieces=expandBlock(e,def);}
-  if(e.type==='polyline')pieces=e.points.slice(0,e.closed?undefined:-1).map((a,i)=>({id:'',type:'line',strokeWidth:e.strokeWidth,layerId:e.layerId,levelId:e.levelId,a,b:e.points[(i+1)%e.points.length]}));
+  if(e.type==='block'){const def=p.blocks.find(b=>b.id===e.blockId);if(!def)throw new Error('Bloque inexistente.');pieces=expandBlock(e,def,p.layers);}
+  if(e.type==='polyline')pieces=polylineSegments(e).map(s=>s.arc?{id:'',type:'arc',...s.arc,cad:e.cad,strokeWidth:e.strokeWidth,layerId:e.layerId,levelId:e.levelId}:{id:'',type:'line',cad:e.cad,strokeWidth:e.strokeWidth,layerId:e.layerId,levelId:e.levelId,a:s.a,b:s.b});
   return pieces.map(piece=>{const id=uid();newIds.push(id);return {...piece,id};});
  });return valid({...p,entities},newIds);
 }
 export function hatchBoundary(e:Entity):Point[]{
+ if(e.type==='polyline'&&e.bulges?.some(b=>b))throw Error('El sombreado no admite contorno con arcos. No se sustituye por sus cuerdas.');
  if(e.type==='polyline'&&e.closed)return e.points.map(p=>({...p}));
  if(e.type==='room')return [e.a,{x:e.b.x,y:e.a.y},e.b,{x:e.a.x,y:e.b.y}].map(p=>({...p}));
  throw new Error('Elige una polilínea cerrada o un espacio, o dibuja el contorno sobre un área vacía.');

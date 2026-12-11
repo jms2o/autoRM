@@ -1,3 +1,5 @@
+import {cadSchema,layerCadSchema,dxfUnits} from './cadSchema';
+import {polylineExtents} from './cadCurves';
 import {plotStyleSchema,textStyleSchema,dimensionStyleSchema} from './documentationSchema';
 import {openingStyleSchema,openingFit} from './openingStyleSchema';
 import { z } from 'zod';
@@ -10,7 +12,7 @@ import {wallStyleSchema,styleThickness} from './wallStyleSchema';
 const coord=z.number().finite().min(-100000).max(100000);
 export const pointSchema=z.object({x:coord,y:coord});
 const id=z.string().min(1).max(80);
-const base={id,levelId:id,layerId:id};
+const base={id,levelId:id,layerId:id,cad:cadSchema.optional()};
 const stroke={strokeWidth:z.number().min(.001).max(2).optional()};
 const segment={a:pointSchema,b:pointSchema};
 const region={points:z.array(pointSchema).min(3).max(256),holes:z.array(z.array(pointSchema).min(3).max(128)).max(16).optional(),name:z.string().trim().min(1).max(120),z:z.number().finite().min(-100).max(1000)};
@@ -18,9 +20,9 @@ const primitiveSchemas=[
  z.object({...base,...stroke,type:z.literal('line'),...segment}),
  z.object({...base,...stroke,type:z.literal('circle'),center:pointSchema,radius:z.number().positive().max(10000)}),
  z.object({...base,...stroke,type:z.literal('arc'),center:pointSchema,radius:z.number().min(.001).max(10000),startAngle:z.number().finite().min(-360).max(360),sweep:z.number().finite().min(-359.9999).max(359.9999).refine(n=>Math.abs(n)>=.001,'El arco necesita un ángulo distinto de cero.')}),
- z.object({...base,...stroke,type:z.literal('polyline'),points:z.array(pointSchema).min(2).max(256),closed:z.boolean()}),
+ z.object({...base,...stroke,type:z.literal('polyline'),bulges:z.array(z.number().finite().min(-1000).max(1000)).max(256).optional(),points:z.array(pointSchema).min(2).max(256),closed:z.boolean()}),
  z.object({...base,type:z.literal('hatch'),points:z.array(pointSchema).min(3).max(256),pattern:z.enum(['diagonal','cross','solid']),spacing:z.number().min(.02).max(20),angle:z.number().finite().min(-360).max(360)}),
- z.object({...base,annotationStyleId:id.optional(),type:z.literal('text'),at:pointSchema,text:z.string().min(1).max(500),size:z.number().min(.05).max(10)})
+ z.object({...base,annotationStyleId:id.optional(),type:z.literal('text'),at:pointSchema,text:z.string().min(1).max(500),size:z.number().finite().min(.0001).max(10),rotation:z.number().finite().min(-360).max(360).optional(),widthFactor:z.number().finite().min(.0001).max(10000).optional(),alignment:z.enum(['left','center','right']).optional(),vertical:z.enum(['baseline','bottom','middle','top']).optional(),textFlags:z.number().int().min(0).max(6).optional()})
 ] as const;
 export const primitiveSchema=z.discriminatedUnion('type',primitiveSchemas);
 export const entitySchema=z.discriminatedUnion('type',[
@@ -30,10 +32,10 @@ export const entitySchema=z.discriminatedUnion('type',[
  z.object({...base,type:z.literal('room'),...segment,name:z.string().min(1).max(120)}),
  z.object({...base,...region,type:z.literal('polygonRoom')}),
  z.object({...base,...region,type:z.literal('polygonSlab'),thickness:z.number().finite().min(.02).max(5)}),
- z.object({...base,type:z.literal('block'),blockId:id,at:pointSchema,angle:z.number().finite().min(-360).max(360),scale:z.number().min(.001).max(1000),mirror:z.boolean()}),
+ z.object({...base,type:z.literal('block'),scaleY:z.number().finite().min(.001).max(1000).optional(),blockId:id,at:pointSchema,angle:z.number().finite().min(-360).max(360),scale:z.number().min(.001).max(1000),mirror:z.boolean()}),
  z.object({...base,type:z.enum(['door','window']),wallId:id,t:z.number().min(0).max(1),width:z.number().min(.2).max(10),height:z.number().min(.2).max(10),sill:z.number().min(0).max(10),flip:z.boolean(),styleId:id.optional(),tag:z.string().trim().min(1).max(24).optional(),hand:z.enum(['left','right']).optional(),openRatio:z.number().finite().min(0).max(1).optional()})
 ]);
-export const blockSchema=z.object({id,name:z.string().trim().min(1).max(80),entities:z.array(primitiveSchema).min(1).max(200)});
+export const blockSchema=z.object({id,basePoint:pointSchema.optional(),cad:z.object({name:z.string().max(255),preserveLayers:z.boolean()}).optional(),name:z.string().trim().min(1).max(80),entities:z.array(primitiveSchema).min(1).max(200)});
 const modelAnchorSchema=z.object({point:pointSchema,objectId:id.optional(),pointIndex:z.number().int().min(0).max(256).optional(),ringIndex:z.number().int().min(0).max(16).optional(),invalidated:z.boolean().optional()}).refine(a=>(a.objectId===undefined)===(a.pointIndex===undefined)&&(a.ringIndex===undefined||a.objectId!==undefined),'Referencia de punto incompleta.');
 const paperMarkSchema=z.discriminatedUnion('type',[
  z.object({id,type:z.literal('line'),x:coord,y:coord,x2:coord,y2:coord}),
@@ -45,6 +47,7 @@ export const derivedViewSchema=z.object({id,hiddenLines:z.enum(['suppress','dash
 const viewportSchema=z.object({x:z.number().finite().min(0).max(2000),y:z.number().finite().min(0).max(2000),w:z.number().finite().min(10).max(2000),h:z.number().finite().min(10).max(2000),scale:z.number().min(1).max(5000),centerX:coord,centerY:coord,levelId:id,viewId:id.optional()});
 export const sheetSchema=z.object({id,name:z.string().min(1).max(80),paper:z.enum(['A3','A4']),orientation:z.enum(['landscape','portrait']).optional(),margins:z.object({top:z.number().finite().min(0).max(100),right:z.number().finite().min(0).max(100),bottom:z.number().finite().min(0).max(100),left:z.number().finite().min(0).max(100)}).optional(),plotStyleId:id.optional(),textStyleId:id.optional(),dimensionStyleId:id.optional(),viewport:viewportSchema,extraViewports:z.array(viewportSchema).max(7).optional(),marks:z.array(paperMarkSchema).max(2000),titleBlock:z.object({template:z.enum(['classic','compact','technical']).optional(),enabled:z.boolean(),projectName:z.string().max(120),client:z.string().max(120),author:z.string().max(120),revision:z.string().max(40),date:z.string().max(40)}).optional(),openingSchedule:z.object({levelId:id.optional(),page:z.number().int().min(0).max(20000).optional(),enabled:z.boolean(),x:z.number().finite().min(0).max(2000),y:z.number().finite().min(0).max(2000)}).optional()});
 export const projectSchema=z.object({
+ dxfUnit:z.enum(dxfUnits).optional(),cadLineTypes:z.array(z.object({name:z.string().max(255),description:z.string().max(255),pattern:z.array(z.number().finite().min(-100000).max(100000)).max(64)})).max(100).optional(),
  plotStyles:z.array(plotStyleSchema).max(100).optional(),textStyles:z.array(textStyleSchema).max(100).optional(),dimensionStyles:z.array(dimensionStyleSchema).max(100).optional(),
  openingStyles:z.array(openingStyleSchema).max(100).optional(),
  wallStyles:z.array(wallStyleSchema).max(100).optional(),
@@ -53,7 +56,7 @@ export const projectSchema=z.object({
  sheets:z.array(sheetSchema).max(30).optional(),
  schemaVersion:z.literal(1), id, name:z.string().trim().min(1).max(120), units:z.literal('m'),
  levels:z.array(z.object({id,name:z.string().min(1).max(60),elevation:z.number().min(-100).max(1000),height:z.number().min(.5).max(30)})).min(1).max(100),
- layers:z.array(z.object({id,name:z.string().min(1).max(60),color:z.string().regex(/^#[0-9a-fA-F]{6}$/),visible:z.boolean(),locked:z.boolean()})).min(1).max(100),
+ layers:z.array(z.object({id,name:z.string().min(1).max(60),color:z.string().regex(/^#[0-9a-fA-F]{6}$/),visible:z.boolean(),locked:z.boolean(),cad:layerCadSchema.optional()})).min(1).max(100),
  entities:z.array(entitySchema).max(20000),blocks:z.array(blockSchema).max(100).default([]),joinWalls:z.boolean().default(true)
 }).superRefine((p,ctx)=>{
  const fail=(message:string)=>ctx.addIssue({code:'custom',message});
@@ -87,11 +90,12 @@ export const projectSchema=z.object({
    if(count>512)fail('Máximo 512 vértices por espacio o losa, incluidos los huecos.');
    const error=regionError(e);if(error)fail(error);
   }
-  if(e.type==='line'&&Math.hypot(e.b.x-e.a.x,e.b.y-e.a.y)<.001)fail('Línea sin longitud.');
+  if(e.type==='line'&&Math.hypot(e.b.x-e.a.x,e.b.y-e.a.y)<(e.cad===undefined?.001:.000001))fail('Línea sin longitud.');
+  if(e.type==='polyline'&&e.bulges){if(e.bulges.length!==e.points.length)fail('Cada vértice requiere un bulge.');try{if(polylineExtents(e).some(p=>!Number.isFinite(p.x+p.y)||Math.abs(p.x)>100000||Math.abs(p.y)>100000))fail('Arco de polilínea fuera de límites.');}catch{fail('Arco de polilínea degenerado.');}}
   if(e.type==='polyline'||e.type==='hatch'){
    vertices+=e.points.length;
-   if(e.points.slice(1).some((pt,i)=>Math.hypot(pt.x-e.points[i].x,pt.y-e.points[i].y)<.001))fail('Hay vértices consecutivos repetidos.');
-   if((e.type==='hatch'||e.closed)&&!validPolygon(e.points))fail('El contorno debe tener superficie y no cruzarse ni tocarse a sí mismo.');
+   if(e.points.slice(1).some((pt,i)=>Math.hypot(pt.x-e.points[i].x,pt.y-e.points[i].y)<(e.cad===undefined?.001:.000001)))fail('Hay vértices consecutivos repetidos.');
+   if((e.type==='hatch'||e.closed&&!e.bulges&&!e.cad)&&!validPolygon(e.points))fail('El contorno debe tener superficie y no cruzarse ni tocarse a sí mismo.');
    if(e.type==='hatch'&&e.pattern!=='solid')try{strokes+=hatchStrokes(e.points,e.spacing,e.angle,e.pattern==='cross').length;}catch(error){fail((error as Error).message);}
   }
  };
@@ -101,13 +105,13 @@ export const projectSchema=z.object({
   checkShape(e);expanded+=e.type==='block'?(p.blocks.find(b=>b.id===e.blockId)?.entities.length||0):1;
   if(e.type==='block'){
    const definition=p.blocks.find(b=>b.id===e.blockId);if(!definition)fail('Referencia a un bloque inexistente.');
-   else for(const primitive of expandBlock(e,definition)){
+   else for(const primitive of (()=>{try{return expandBlock(e,definition);}catch(error){fail((error as Error).message);return [];}})()){
     if(!primitiveSchema.safeParse({...primitive,id:'expanded'}).success)fail('La escala o posición del bloque deja su geometría fuera de los límites permitidos.');
     if('points'in primitive)vertices+=primitive.points.length;
    }
   }
   if(!p.levels.some(l=>l.id===e.levelId)||!p.layers.some(l=>l.id===e.layerId))fail('Nivel o capa inexistente.');
-  if('a' in e&&Math.hypot(e.b.x-e.a.x,e.b.y-e.a.y)<.001)fail('Segmento sin longitud.');
+  if('a' in e&&Math.hypot(e.b.x-e.a.x,e.b.y-e.a.y)<(e.cad===undefined?.001:.000001))fail('Segmento sin longitud.');
   if(e.type==='room'&&(Math.abs(e.b.x-e.a.x)<.01||Math.abs(e.b.y-e.a.y)<.01))fail('Habitación sin superficie.');
   if(e.type==='door'||e.type==='window'){
    const w=walls.get(e.wallId);

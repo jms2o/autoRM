@@ -1,6 +1,6 @@
 # Trazo Studio
 
-**Estado actual: v0.17.** Documentación LAYOUT con configuración de hoja, estilos físicos de trazado/cota/texto y publicación de varias hojas en PDF vectorial. Conserva las funciones anteriores; las secciones por versión documentan su evolución y límites.
+**Estado actual: v0.18.** Intercambio DXF de texto 2D, destino AutoCAD 2007 AC1021, con revisión de pérdidas antes de aplicar o descargar. Conserva las funciones anteriores; las secciones por versión documentan su evolución y límites.
 
 Editor arquitectónico web, primera entrega funcional. **No es AutoCAD ni ofrece equivalencia completa con AutoCAD Architecture/MEP.**
 
@@ -22,8 +22,10 @@ React + TypeScript + Vite, plano vectorial SVG y visualización Three.js. Los do
 - Capas con visibilidad, color y bloqueo; niveles con elevación y copia de plantas.
 - Vista 3D del modelo con huecos reales de aberturas, órbita y niveles.
 - Resumen geométrico de superficies, longitudes y volumen de muros.
-- Importación/exportación del formato nativo, exportación SVG y geometría DXF R12.
+- Importación/exportación del formato nativo, SVG y DXF 2007 AC1021 de planta 2D (alcance y pérdidas en v0.18).
 - Impresión/PDF mediante el navegador, papel A3/A4 y escala explícita.
+
+> Las secciones anteriores a v0.18 son un registro histórico: sus menciones a DXF R12, texto ASCII y bloques descompuestos describen el exportador sustituido en esta entrega.
 
 ### Edición 2D v0.3
 
@@ -52,7 +54,7 @@ El ajuste a referencias incluye intersecciones línea/línea y línea/círculo y
 
 ### Límites generales
 
-- DXF es exportación de geometría básica, no un intercambio CAD completo: cotas descompuestas, textos ASCII; los muros de una capa conservan sus contornos anteriores y los compuestos exportan límites con vanos simbólicos (v0.13). Una unidad equivale a un metro. Abrir con unidades metros en el CAD de destino.
+- DXF intercambia el subconjunto 2D documentado en v0.18. El modelo interno usa metros y el archivo declara unidades elegidas. La arquitectura se exporta como geometría de planta y pierde su parametría; conserva `.trazo.json` como respaldo completo.
 - Las cantidades son estimaciones geométricas. El resumen lateral conserva sus sumas por objeto; Presupuesto calcula uniones por nivel y materiales netos como se describe en las entregas posteriores. No son cálculos estructurales.
 - El área corresponde a rectángulos dibujados manualmente; no detecta recintos cerrados.
 - Los espacios rectangulares conservan su piso visual implícito. Las losas editables rectangulares y poligonales tienen el alcance descrito en v0.5 y v0.11.
@@ -502,3 +504,42 @@ Al imprimir el PDF, selecciona **100 % / Tamaño real**, sin Ajustar al papel. E
 - Revisión adicional de interfaz: configuración numérica, avisos que impiden publicar, duplicación/edición de estilos, orden y deshacer real, reapertura local, comparación visual de vista previa y PDF renderizado, cortes con patrones, monocromo y tablas completas. Sin errores JavaScript en los casos comprobados. El script MySQL comprueba además orientación, márgenes, plantillas y las tres bibliotecas al guardar y recuperar dos revisiones autenticadas.
 
 Publicación: verificar versión, commit y hash de `/version.json`, API y persistencia en **https://stately-beige-shark-17.hostingersite.com/**; publicar y comprobar por separado el Site existente con los mismos fuentes y permisos. No conectar ni modificar `betaulountasociados.com` ni sus DNS.
+
+
+## v0.18 — Intercambio DXF de texto 2D con revisión de pérdidas
+
+### Auditoría y versión de destino
+
+El importador anterior recuperaba LINE/CIRCLE/ARC/TEXT y polilíneas rectas, descartaba tablas y bloques y no conservaba bulges. Además interpretaba erróneamente como radianes los ángulos DXF de ARC. El exportador R12 AC1009 descomponía bloques y cotas, eliminaba diacríticos y no emitía unidades, colores ni grosores físicos. La proyección arquitectónica existente se conserva dentro del nuevo escritor.
+
+**Destino documentado: AutoCAD 2007, AC1021, DXF de texto con pares código/valor.** Aunque se denomina habitualmente «ASCII DXF», desde 2007 el contenido textual se escribe en **UTF-8**, conservando ñ, acentos, Ø y ±. No es DXF binario. Las importaciones anteriores a 2007 usan la página de códigos declarada entre las admitidas (1250/1251/1252, Shift JIS, GBK, Big5 y coreano); la codificación inválida se rechaza. Referencias: [estructura y encabezado Autodesk](https://help.autodesk.com/cloudhelp/2023/ENU/AutoCAD-DXF/files/GUID-A85E8E67-27CD-4C59-BE61-4DC9FADBE74A.htm), [LWPOLYLINE y bulges](https://help.autodesk.com/cloudhelp/2017/ENU/AutoCAD-DXF/files/GUID-748FC305-F3F2-4F74-825A-61F04D757A50.htm), [codificación DXF](https://ezdxf.readthedocs.io/en/stable/dxfinternals/fileencoding.html).
+
+### Flujo de trabajo y datos conservados
+
+Desde **Exportar → Importar DXF** se analiza el archivo en un trabajador separado. El informe previo muestra unidades, registros por ámbito ENTITIES/BLOCKS, conservados, aproximados y omitidos, con sus motivos; permite filtrar, paginar y descargar JSON. **Cancelar deja intacto el proyecto.** Sólo **Aplicar importación** agrega objetos al nivel activo, como una operación de Deshacer/Rehacer. Cambiar las unidades o el modelo invalida la revisión y requiere analizar de nuevo. Exportar DXF tiene el mismo informe previo, selección de unidades y opción de excluir geometría oculta. Tras aplicar o solicitar la descarga aparece el informe posterior; el último se conserva localmente separado del plano. El navegador puede pedir permiso para completar la descarga.
+
+- Unidades `$INSUNITS`, con salida m/mm/cm/pulgadas/pies. Internamente todo se convierte a metros. Sin unidades se asumen metros **con aviso**, y se puede forzar otra unidad antes de aplicar. Conviene revisar una distancia conocida.
+- Capas, incluidos nombres Unicode, color ACI/true color, visibilidad, bloqueo, estado congelado, lineweight en centésimas de mm y tipos de línea simples. Se conservan capas vacías importadas. Los atributos BYLAYER/BYBLOCK se resuelven para visualizar bloques. Un lineweight no estándar se aproxima al valor DXF válido más cercano y se informa.
+- LINE, CIRCLE, ARC y POLYLINE/LWPOLYLINE 2D con bulges circulares y ancho constante. La planta y SVG usan arcos reales; encuadre y referencias consideran sus extremos curvos. El inspector permite editar cada bulge. Descomponer produce ARC/LINE; no se rellena un contorno curvo mediante cuerdas como si fuera exacto.
+- Definiciones BLOCK, punto base e INSERT con posición, giro, escalas X/Y y espejo. Se exportan como bloques/inserciones; no se convierten en mobiliario o arquitectura nativa. Capas propias de las primitivas y herencia de capa 0 se conservan. La visualización no uniforme de curvas usa cuerdas con error máximo **0.0001 m**; el DXF conserva la definición y transformación exactas.
+- TEXT con posición, tamaño, giro, alineación, factor de anchura y reflejo. MTEXT conserva texto plano, párrafos, giro y anclaje; pierde formato enriquecido, columnas y ajuste de líneas. ATTRIB conserva el valor como texto independiente. Fuentes CAD se sustituyen en pantalla por las disponibles y se informa; se guarda su nombre para reexportar. MTEXT se escribe con vector de dirección. Si el origen sólo trae código 50, se interpreta en grados como las muestras LibreCAD/ezdxf probadas y se pide revisar su orientación.
+- Planta, SVG, impresión y ventanas LAYOUT usan la misma geometría de dibujo importada. Los estilos de trazado de hoja pueden reemplazar su apariencia como en v0.17. Los nuevos atributos, bloques y curvas quedan en JSON y en los datos del guardado MySQL; los documentos anteriores siguen usando sus valores históricos.
+
+### Límites explícitos
+
+El intercambio comprende **espacio modelo XY con Z=0**. Se omiten con motivo geometría 3D/OCS incompatible, espacio papel, referencias externas, MINSERT y entidades no soportadas como SPLINE, ELLIPSE, LEADER y HATCH. SOLID/TRACE se recupera como contorno sin relleno. Los bloques anidados compatibles se descomponen dentro de su definición y se informa la pérdida del anidamiento; las definiciones cíclicas o incompletas se señalan. DIMENSION sólo recupera su bloque gráfico cuando existe: no es una cota asociativa. Patrones de línea complejos se representan continuos; conflictos de nombres de patrón conservan el ya existente y avisan.
+
+La exportación arquitectónica sigue siendo planta 2D: contornos y etiquetas de muros/capas/vanos, espacios/losas y componentes. Pierde hospedaje, sólidos 3D, estilos paramétricos de muros y aberturas, materiales editables, cantidades, vínculos de cotas, bibliotecas de estilos de texto/cota/trazado y hojas LAYOUT. Los sombreados nativos se convierten a trazos o triángulos; las cotas nativas se descomponen a líneas y etiqueta fija. El grosor histórico en metros no equivale a lineweight físico y se declara esa pérdida. Nombres no válidos en tablas DXF se renombrarán con aviso. No se conserva toda propiedad arbitraria de DXF.
+
+**Ninguna geometría importada se infiere como muro, puerta, ventana o losa.** `.trazo.json` sigue siendo el respaldo editable completo. No hay apertura de DWG o IFC, compatibilidad CAD general certificada, ni planos ejecutivos o cálculos estructurales certificados.
+
+Límites de protección: archivo de texto hasta 8 MB/500000 líneas, hasta 10000 objetos nuevos, 100 capas y 100 bloques totales, 200 primitivas por definición, anidamiento máximo 8; coordenadas ±100000 m, radios hasta 10000 m y escalas 0.001–1000. Una curva no uniforme que necesite más de 4096 segmentos para la tolerancia se rechaza con motivo. El análisis se puede cancelar y se detiene a los 25 s; no modifica el plano hasta confirmar. Los límites globales pueden rechazar la propuesta completa en vez de insertar un modelo inválido.
+
+### Pruebas y corpus
+
+- `npm run build:hostinger` y `npm test`: **170 pruebas**, incluidas 12 de intercambio. Cubren cinco unidades, medidas/posiciones, capas y apariencias, bulges, bloques con punto base/giro/escalas/espejo, Unicode/anclaje, omisiones, JSON, documentos anteriores y proyección arquitectónica.
+- `npm run test:dxf`: prueba Edge/Playwright de informe sin cambios, cancelación, cambio de unidades y revisión obligatoria, aplicación, informe posterior, deshacer/rehacer y exportación sin mutación. Se inspeccionaron las capturas de la vista previa y geometría importada.
+- `npm run test:dxf:files` genera los ciclos de tres archivos. `python scripts/verify-dxf-audit.py` (requiere ezdxf) los abre con un lector independiente: **0 errores y 0 reparaciones** en ambas generaciones; compara posiciones, medidas, unidades, capas, bloques, giros, escalas y bulges. Tolerancia de coordenadas del subconjunto conservado: **1e-8 m**; no se aplica esa tolerancia a texto con fuente sustituida ni gráficos aproximados.
+- `tests/fixtures/dxf/sources.json` fija URL y SHA-256 de dos muestras externas del repositorio LibreCAD, con comentarios de productor libdxfrw y licencia incluida. `alg1` recupera 4 entidades, sin omisiones; `dim_sample` recupera 30 y omite 2 LEADER, con pérdidas en textos y cotas gráficas. Se añade un archivo generado por ezdxf, biblioteca externa, con unidades mm, bloques y casos 3D/SPLINE omitidos; **no se presenta ese archivo como prueba de un CAD externo**. Este corpus limitado no demuestra compatibilidad general con LibreCAD o AutoCAD.
+
+Para acercarse a un intercambio CAD más completo faltan más archivos de productores externos, espacio papel/ventanas DXF, cotas nativas asociativas, patrones y fuentes complejos, bloques anidados editables, elipses/splines/sombreados, atributos vinculados y preservación de metadatos. El soporte DWG/IFC requiere otro alcance e implementación.

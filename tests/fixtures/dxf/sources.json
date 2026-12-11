@@ -1,0 +1,14 @@
+[
+  {
+    "file": "librecad-dim-sample.dxf",
+    "url": "https://raw.githubusercontent.com/LibreCAD/LibreCAD/521796d5f40c2a249df80d076b99a52a2cf7ebaf/librecad/res/dxf/dim_sample.dxf",
+    "sha256": "4d8c69d226939bbe21848601b5db815e16b4de26c05ae6ed0d802eda9fed44c1",
+    "provenance": "LibreCAD repository, libdxfrw producer comment in file; not produced by Trazo Studio."
+  },
+  {
+    "file": "librecad-alg1.dxf",
+    "url": "https://raw.githubusercontent.com/LibreCAD/LibreCAD/521796d5f40c2a249df80d076b99a52a2cf7ebaf/librecad/support/library/algoritm/alg1.dxf",
+    "sha256": "e14e9693b7b475798387528b5f3f165c9bc2007bf68c200d1623660393370657",
+    "provenance": "LibreCAD repository, libdxfrw producer comment in file; not produced by Trazo Studio."
+  }
+]

@@ -10,10 +10,10 @@ test('DXF ASCII imports measured geometry in declared millimeters and skips unsu
  const result=importDxf(dxf,project,'ground');assert.equal(result.imported,2);assert.equal(result.skipped,1);assert.equal(result.project.entities[0].type,'line');if(result.project.entities[0].type==='line')assert.equal(result.project.entities[0].b.x,5);
  assert.equal(result.project.entities[1].type,'circle');if(result.project.entities[1].type==='circle')assert.equal(result.project.entities[1].radius,.5);
 });
-test('DXF rejects invalid source and curved bulge without silently flattening it',()=>{
+test('DXF rejects invalid source and now preserves curved bulges rather than omitting them',()=>{
  const project=newProject();assert.throws(()=>importDxf('bad',project,'ground'));
  const dxf=['0','SECTION','2','ENTITIES','0','LWPOLYLINE','90','2','10','0','20','0','42','1','10','1','20','1','0','LINE','10','0','20','0','11','1','21','0','0','ENDSEC','0','EOF'].join('\n');
- const result=importDxf(dxf,project,'ground');assert.equal(result.imported,1);assert.equal(result.skipped,1);
+ const result=importDxf(dxf,project,'ground');assert.equal(result.imported,2);assert.equal(result.skipped,0);assert.equal(result.project.entities[0].type,'polyline');assert.equal(result.project.entities[0].type==='polyline'&&result.project.entities[0].bulges?.[0],1);
 });
 test('dimension follows a wall and section profile follows wall height',()=>{
  const project=newProject();const wall={id:'wall1',type:'wall' as const,levelId:'ground',layerId:'walls',a:{x:0,y:0},b:{x:5,y:0},thickness:.2,height:3};project.entities=[wall];

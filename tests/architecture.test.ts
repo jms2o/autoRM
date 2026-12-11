@@ -29,7 +29,7 @@ test('takeoff uses actual solids and sloped areas, price rows use new sources wi
 
 test('plan symbols, exports and sheets include distant components and separate levels',()=>{
  const p={...newProject(),components:[component('stair'),{...component('roof'),id:'upper',levelId:'other'}]};
- const svg=svgDrawing(p,'ground'),dxf=toDxf(p,'ground'),sheet=newSheet(p,'ground');assert.match(svg,/stair/);assert.doesNotMatch(svg,/upper/);assert.match(dxf,/stair/);assert.ok(componentPlanLines(component('stair')).length>10);near(sheet.viewport.centerX,40);near(sheet.viewport.centerY,-30);assert.ok((dxf.match(/\r\nLINE\r\n/g)||[]).length>10);assert.equal(svg.includes('NaN'),false);
+ p.levels.push({id:'other',name:'Alta',elevation:3,height:3});const svg=svgDrawing(p,'ground'),dxf=toDxf(p,'ground'),sheet=newSheet(p,'ground');assert.match(svg,/stair/);assert.doesNotMatch(svg,/upper/);assert.match(dxf,/stair/);assert.ok(componentPlanLines(component('stair')).length>10);near(sheet.viewport.centerX,40);near(sheet.viewport.centerY,-30);assert.ok((dxf.match(/\r\n0\r\nLINE\r\n/g)||[]).length>10);assert.equal(svg.includes('NaN'),false);
 });
 
 test('grips edit stairs and slabs with validation and one immutable result',()=>{

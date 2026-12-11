@@ -1,0 +1,3 @@
+
+tests/fixtures/dxf/*.dxf -text
+tests/fixtures/dxf/* -whitespace
